@@ -23,14 +23,19 @@ export type Permit =
 export type Mode = "anstellung" | "entsendung";
 export type Residence = "schweiz" | "ausland";
 export type Sector =
-  | "andere"
   | "bau"
+  | "garten"
   | "gastro"
   | "reinigung"
   | "sicherheit"
   | "reisende"
-  | "erotik";
+  | "erotik"
+  | "pflege"
+  | "logistik"
+  | "it"
+  | "andere";
 export type YesNoUnknown = "ja" | "nein" | "unklar";
+export type Qualification = "" | "kader" | "spezialist" | "andere";
 
 export interface CheckInput {
   nationality: Nationality;
@@ -50,6 +55,10 @@ export interface CheckInput {
   weeklyHours: number; // Pensum in Std./Woche (für Studierende)
   studySixMonths: boolean; // Studium seit mind. 6 Monaten
   vacancyListed: YesNoUnknown; // Berufsart auf Liste der Stellenmeldepflicht
+  swissDegree?: boolean; // Drittstaat: Abschluss einer Schweizer Hochschule
+  qualification?: Qualification; // Drittstaat: Führungskraft / Spezialist:in / andere
+  inlandSearch?: YesNoUnknown; // Drittstaat: Stelle ausgeschrieben, RAV gemeldet, niemand gefunden
+  wageOk?: YesNoUnknown; // Drittstaat: orts-, berufs- und branchenübliche Bedingungen
   today?: string; // für Tests
 }
 
@@ -63,7 +72,15 @@ export interface PathStep {
   question: string;
   answer: string;
   consequence: string;
+  /** Höchstens zwei Sätze in Alltagssprache, ohne Fachbegriffe. */
+  laienText: string;
   refs?: LegalRef[];
+}
+export interface AmpelRow {
+  label: string;
+  tone: "gruen" | "gelb" | "rot";
+  text: string;
+  refs: LegalRef[];
 }
 export interface Task {
   id: string;
@@ -97,6 +114,11 @@ export interface CheckResult {
   sanctions: string;
   sanctionRefs: LegalRef[];
   durationInfo: string;
+  /** Ein Satz in Alltagssprache, beginnt mit «Kurz gesagt:». */
+  kurzGesagt: string;
+  /** Voraussetzungs-Ampel (nur Drittstaat/UK ohne Ausweis, Bewilligungspflicht). */
+  ampel?: AmpelRow[];
+  ampelNotes?: string[];
 }
 
 /* ------------------------------------------------------------------ */
@@ -166,15 +188,24 @@ export function workdaysByYear(a: Date, b: Date): Record<number, number> {
 /* Haupt-Engine                                                         */
 /* ------------------------------------------------------------------ */
 
+/** Drittstaat-Entsendungen: Bewilligung ab dem ersten Tag (Art. 14 Abs. 3 VZAE). */
 const SECTOR_FROM_DAY_ONE: Sector[] = ["bau", "gastro", "reinigung", "sicherheit", "reisende", "erotik"];
+/** EU/EFTA-Entsendungen und selbständige Dienstleistungserbringende: Meldepflicht ab dem ersten Tag (Art. 6 EntsV). */
+const SECTOR_FROM_DAY_ONE_EU: Sector[] = ["bau", "garten", "gastro", "reinigung", "sicherheit", "reisende", "erotik"];
+/** Hinweis auf allgemeinverbindlich erklärte GAV und Mindestlöhne (Art. 2 EntsG). */
+const SECTOR_GAV: Sector[] = ["bau", "garten", "gastro", "reinigung", "sicherheit"];
 export const SECTOR_LABEL: Record<Sector, string> = {
-  andere: "Andere Branche",
   bau: "Bauhaupt- und Baunebengewerbe",
-  gastro: "Gastgewerbe",
-  reinigung: "Reinigungsgewerbe (Betriebe/Haushalte)",
+  garten: "Garten- und Landschaftsbau",
+  gastro: "Gastgewerbe (inkl. Hotellerie)",
+  reinigung: "Reinigungsgewerbe in Betrieben und Haushalten",
   sicherheit: "Überwachungs- und Sicherheitsdienst",
   reisende: "Reisendengewerbe",
   erotik: "Erotikgewerbe",
+  pflege: "Pflege/Gesundheit",
+  logistik: "Logistik",
+  it: "IT/Tech",
+  andere: "Andere Branche",
 };
 
 export function validate(i: CheckInput): string[] {
@@ -214,6 +245,9 @@ export function runCheck(i: CheckInput): CheckResult {
   let summary = "";
   let sanctions = "";
   let sanctionRefs: LegalRef[] = [];
+  let kurz = "";
+  let ampel: AmpelRow[] | undefined;
+  let ampelNotes: string[] | undefined;
 
   const addDeadline = (label: string, d: Date, basis: string, indicative = false) =>
     deadlines.push({ label, date: fmt(d), iso: toISO(d), basis, overdue: d < today, indicative });
@@ -236,6 +270,7 @@ export function runCheck(i: CheckInput): CheckResult {
       question: "Staatsangehörigkeit",
       answer: "Schweiz",
       consequence: "Das Ausländerrecht ist nicht anwendbar.",
+      laienText: "Schweizerinnen und Schweizer dürfen ohne Formalitäten arbeiten.",
       refs: [ref("AIG", "2", "Abs. 1")],
     });
     status = "frei";
@@ -263,6 +298,10 @@ export function runCheck(i: CheckInput): CheckResult {
       i.nationality === "EU"
         ? "Das FZA geht vor; das AIG gilt nur subsidiär."
         : "Das AIG ist anwendbar (duales Zulassungssystem).",
+    laienText:
+      i.nationality === "EU"
+        ? "Für Personen aus der EU/EFTA gilt ein Abkommen, das ihnen das Arbeiten in der Schweiz stark erleichtert."
+        : "Für Personen aus diesem Land gelten die strengeren Schweizer Regeln für Länder ausserhalb der EU.",
     refs: i.nationality === "EU" ? [ref("AIG", "2", "Abs. 2"), { label: "FZA", url: FEDLEX.FZA }] : [ref("AIG", "2", "Abs. 1")],
   });
 
@@ -275,7 +314,7 @@ export function runCheck(i: CheckInput): CheckResult {
     return finish();
   }
 
-  path.push({ question: "Vorhandene Schweizer Bewilligung", answer: "Keine", consequence: "Erstzulassung ist zu prüfen." });
+  path.push({ question: "Vorhandene Schweizer Bewilligung", answer: "Keine", consequence: "Erstzulassung ist zu prüfen.", laienText: "Die Person hat noch keinen Schweizer Ausweis. Deshalb wird geprüft, was sie für den Start braucht." });
 
   /* ---------- 3. EU/EFTA ---------- */
   if (i.nationality === "EU") {
@@ -319,13 +358,14 @@ export function runCheck(i: CheckInput): CheckResult {
   /* ================================================================ */
 
   function euEmployment() {
-    path.push({ question: "Art der Tätigkeit", answer: "Stellenantritt bei Arbeitgeber in der Schweiz", consequence: "Arbeitnehmerfreizügigkeit nach Anhang I FZA." });
+    path.push({ question: "Art der Tätigkeit", answer: "Stellenantritt bei Arbeitgeber in der Schweiz", consequence: "Arbeitnehmerfreizügigkeit nach Anhang I FZA.", laienText: "Als Bürger:in der EU/EFTA darf die Person grundsätzlich frei eine Stelle in der Schweiz annehmen." });
 
     if (upTo3M) {
       path.push({
         question: "Dauer",
         answer: "höchstens 3 Monate",
         consequence: "Keine Bewilligung, aber Meldepflicht im Online-Meldeverfahren.",
+        laienText: "Für eine kurze Stelle bis drei Monate braucht es keinen Ausweis. Der Arbeitgeber muss den Start aber vorher online melden.",
         refs: [anhangFZA("6", "Abs. 2"), { label: "Art. 9 Abs. 1bis VFP" }],
       });
       status = "meldung";
@@ -351,6 +391,7 @@ export function runCheck(i: CheckInput): CheckResult {
         question: "Wohnsitz",
         answer: "im Ausland (wöchentliche Rückkehr)",
         consequence: "Grenzgängerbewilligung EU/EFTA (Ausweis G).",
+        laienText: "Wer im Ausland wohnt und jede Woche nach Hause zurückkehrt, bekommt einen speziellen Ausweis für Pendler:innen. Die Person hat Anrecht darauf.",
         refs: [anhangFZA("7")],
       });
       status = "bewilligung";
@@ -378,6 +419,7 @@ export function runCheck(i: CheckInput): CheckResult {
         question: "Dauer",
         answer: "mehr als 3 Monate, weniger als 1 Jahr",
         consequence: "Kurzaufenthaltsbewilligung EU/EFTA (Ausweis L).",
+        laienText: "Für eine befristete Stelle unter einem Jahr gibt es einen Ausweis für kurze Aufenthalte. Die Person hat Anrecht darauf.",
         refs: [anhangFZA("6", "Abs. 2")],
       });
       headline = "Bewilligungspflicht: Kurzaufenthaltsbewilligung";
@@ -390,6 +432,7 @@ export function runCheck(i: CheckInput): CheckResult {
         question: "Dauer",
         answer: "mindestens 1 Jahr oder unbefristet",
         consequence: "Aufenthaltsbewilligung EU/EFTA (Ausweis B), Gültigkeit 5 Jahre.",
+        laienText: "Bei einer langen oder unbefristeten Stelle gibt es einen Ausweis für fünf Jahre. Die Person hat Anrecht darauf.",
         refs: [anhangFZA("6", "Abs. 1")],
       });
       headline = "Bewilligungspflicht: Aufenthaltsbewilligung";
@@ -406,7 +449,7 @@ export function runCheck(i: CheckInput): CheckResult {
   }
 
   function euPosting() {
-    path.push({ question: "Art der Tätigkeit", answer: "Entsendung durch Betrieb mit Sitz in EU/EFTA", consequence: "Dienstleistungsfreiheit (bis 90 Arbeitstage pro Kalenderjahr)." });
+    path.push({ question: "Art der Tätigkeit", answer: "Entsendung durch Betrieb mit Sitz in EU/EFTA", consequence: "Dienstleistungsfreiheit (bis 90 Arbeitstage pro Kalenderjahr).", laienText: "Eine Firma aus der EU/EFTA darf Mitarbeitende für Aufträge in die Schweiz schicken, und Selbständige dürfen hier Aufträge ausführen – bis 90 Arbeitstage pro Jahr ohne Ausweis." });
     const byYear = workdaysByYear(start, end ?? addMonths(start, 12));
     const startYear = start.getUTCFullYear();
     if (i.unbefristet) {
@@ -421,12 +464,17 @@ export function runCheck(i: CheckInput): CheckResult {
     }
     const totals = Object.entries(byYear).map(([y, n]) => ({ y: +y, n: n + (+y === startYear ? i.usedDays : 0) }));
     const maxTotal = Math.max(...totals.map((t) => t.n));
-    const fromDayOne = SECTOR_FROM_DAY_ONE.includes(i.sector);
+    const fromDayOne = SECTOR_FROM_DAY_ONE_EU.includes(i.sector);
+    if (SECTOR_GAV.includes(i.sector)) addGavHint();
 
     path.push({
       question: "Einsatztage im Kalenderjahr (inkl. bereits beanspruchte)",
       answer: totals.map((t) => `${t.y}: ${t.n} Arbeitstage`).join(", "),
       consequence: maxTotal <= 90 ? "Innerhalb der 90-Tage-Grenze." : "90-Tage-Grenze überschritten.",
+      laienText:
+        maxTotal <= 90
+          ? "Die Person bleibt unter der Grenze von 90 Arbeitstagen pro Jahr."
+          : "Die Person wäre mehr als 90 Arbeitstage im Jahr hier. Dafür reicht eine Meldung nicht mehr.",
     });
 
     if (maxTotal > 90) {
@@ -442,13 +490,30 @@ export function runCheck(i: CheckInput): CheckResult {
       return;
     }
 
+    path.push({
+      question: "Branche / 8-Tage-Ausnahme",
+      answer: `${SECTOR_LABEL[i.sector]}, ${maxTotal} Tage im Kalenderjahr`,
+      consequence: fromDayOne
+        ? "Branche nach Art. 6 EntsV: Meldepflicht ab dem ersten Tag, keine 8-Tage-Ausnahme."
+        : maxTotal <= 8
+          ? "Einsätze bis insgesamt 8 Tage pro Kalenderjahr sind meldefrei."
+          : "Mehr als 8 Tage pro Kalenderjahr: Meldepflicht.",
+      laienText: fromDayOne
+        ? "In dieser Branche muss jeder Einsatz gemeldet werden, auch wenn er nur einen Tag dauert."
+        : maxTotal <= 8
+          ? "Kurze Einsätze von insgesamt höchstens acht Tagen im Jahr müssen in dieser Branche nicht gemeldet werden."
+          : "Der Einsatz dauert insgesamt mehr als acht Tage im Jahr. Deshalb muss er gemeldet werden.",
+      refs: [{ label: "Art. 6 EntsV" }],
+    });
+
     if (!fromDayOne && maxTotal <= 8) {
+      kurz = "Kurz gesagt: Der Einsatz dauert höchstens acht Tage im Jahr – es muss nichts gemeldet oder beantragt werden.";
       status = "frei";
       headline = "Keine Meldung erforderlich (8 meldefreie Tage)";
       permitLabel = "Weder Meldung noch Bewilligung";
       summary =
         "Ausserhalb der sensiblen Branchen sind Entsendungen von höchstens acht Tagen pro Kalenderjahr weder melde- noch bewilligungspflichtig. Die minimalen Lohn- und Arbeitsbedingungen gelten trotzdem.";
-      refs = [{ label: "Art. 6 Abs. 2 EntsV" }, { label: "Art. 2 EntsG" }];
+      refs = [{ label: "Art. 6 EntsV" }, { label: "Art. 2 EntsG" }];
       task("Entsendebetrieb", "Einsatztage im Kalenderjahr laufend erfassen (Kontrolle der 8-Tage-Grenze).");
       return;
     }
@@ -460,12 +525,6 @@ export function runCheck(i: CheckInput): CheckResult {
       fromDayOne ? `. In der Branche «${SECTOR_LABEL[i.sector]}» gilt die Meldepflicht ab dem ersten Tag.` : "."
     }`;
     refs = [{ label: "Art. 6 EntsG" }, { label: "Art. 6 EntsV" }, anhangFZA("17")];
-    path.push({
-      question: "Branche",
-      answer: SECTOR_LABEL[i.sector],
-      consequence: fromDayOne ? "Meldepflicht ab dem ersten Tag." : "Meldepflicht, sobald 8 Tage im Kalenderjahr überschritten sind.",
-      refs: [{ label: "Art. 6 Abs. 2 EntsV" }],
-    });
     task("Entsendebetrieb", "Einsatz im Online-Meldeverfahren des SEM erfassen.");
     task("Entsendebetrieb", "Schweizer Mindestlohn- und Arbeitsbedingungen einhalten (EntsG); Lohnnachweise bereithalten.");
     task("Entsendebetrieb", "A1-Bescheinigung im Entsendestaat beantragen (Sozialversicherung nach VO (EG) 883/2004).");
@@ -483,6 +542,7 @@ export function runCheck(i: CheckInput): CheckResult {
       question: "Art der Tätigkeit",
       answer: "Stellenantritt bei Arbeitgeber in der Schweiz",
       consequence: "Erwerbstätigkeit ist immer bewilligungspflichtig, unabhängig von der Dauer.",
+      laienText: "Wer nicht aus der EU/EFTA kommt, braucht für jede Arbeit eine Erlaubnis der Behörde – egal wie kurz.",
       refs: [ref("AIG", "11", "Abs. 1")],
     });
 
@@ -494,7 +554,7 @@ export function runCheck(i: CheckInput): CheckResult {
         summary =
           "Drittstaatsangehörige können nur als Grenzgängerinnen und Grenzgänger zugelassen werden, wenn sie ein dauerhaftes Aufenthaltsrecht in einem Nachbarstaat besitzen, seit mindestens sechs Monaten in der benachbarten Grenzzone wohnen und in der Grenzzone der Schweiz arbeiten. Möglich bleibt nur eine Zulassung mit Wohnsitz in der Schweiz.";
         refs = [ref("AIG", "25")];
-        path.push({ question: "Grenzgängervoraussetzungen", answer: "nicht erfüllt", consequence: "Keine Zulassung als Grenzgänger:in.", refs: [ref("AIG", "25", "Abs. 1")] });
+        path.push({ question: "Grenzgängervoraussetzungen", answer: "nicht erfüllt", consequence: "Keine Zulassung als Grenzgänger:in.", laienText: "Die Bedingungen, um im Ausland zu wohnen und hier zu arbeiten, sind nicht erfüllt.", refs: [ref("AIG", "25", "Abs. 1")] });
         task("Arbeitgeber", "Alternative prüfen: Zulassung mit Wohnsitz in der Schweiz (Kurzaufenthalt L oder Aufenthalt B).");
         sanctionsAIG();
         return;
@@ -505,11 +565,12 @@ export function runCheck(i: CheckInput): CheckResult {
       summary =
         "Die Voraussetzungen für eine Grenzgängerbewilligung sind erfüllt. Der Inländervorrang und die orts- und branchenüblichen Lohn- und Arbeitsbedingungen müssen eingehalten sein; die Höchstzahlen gelten nicht.";
       refs = [ref("AIG", "25"), ref("AIG", "21"), ref("AIG", "22")];
-      path.push({ question: "Grenzgängervoraussetzungen", answer: "erfüllt", consequence: "Grenzgängerbewilligung möglich.", refs: [ref("AIG", "25", "Abs. 1")] });
-      task("Arbeitgeber", "Gesuch bei der kantonalen Arbeitsmarktbehörde einreichen (Arbeitsvertrag, Nachweis Aufenthaltsrecht im Nachbarstaat, Wohnsitznachweis).");
+      path.push({ question: "Grenzgängervoraussetzungen", answer: "erfüllt", consequence: "Grenzgängerbewilligung möglich.", laienText: "Die Person darf grundsätzlich im Nachbarland wohnen und hier arbeiten, wenn die Behörde zustimmt.", refs: [ref("AIG", "25", "Abs. 1")] });
+      task("Arbeitgeber", "Gesuch bei der kantonalen Arbeitsmarktbehörde einreichen (Arbeitsvertrag, Nachweis Aufenthaltsrecht im Nachbarstaat, Wohnsitznachweis; Zürich: Amt für Arbeit).");
       task("Arbeitgeber", "Nachweis der Suchbemühungen im Inland und in der EU/EFTA beilegen (Inländervorrang).");
       task("Arbeitnehmer:in", "Erwerbstätigkeit erst nach Erteilung der Bewilligung aufnehmen.");
       addDeadline("Gesuch einreichen (Richtwert)", addDays(start, -56), "Bearbeitungszeit Arbeitsmarktbehörde/SEM", true);
+      addAmpel();
       sanctionsAIG();
       return;
     }
@@ -538,15 +599,17 @@ export function runCheck(i: CheckInput): CheckResult {
       question: "Dauer",
       answer: upTo4M ? "bis 4 Monate" : upTo12M ? "bis 1 Jahr" : "über 1 Jahr / unbefristet",
       consequence: permitLabel,
+      laienText: "Je nach Dauer der Arbeit stellt die Behörde einen anderen Ausweis aus.",
     });
     path.push({
       question: "Zulassungsvoraussetzungen",
       answer: "Gesamtwirtschaftliches Interesse, Gesuch des Arbeitgebers, Höchstzahlen, Inländervorrang, Lohn- und Arbeitsbedingungen, Qualifikation, Wohnung",
       consequence: "Kumulativ zu erfüllen. Zugelassen werden nur Führungskräfte, Spezialistinnen und Spezialisten und andere qualifizierte Arbeitskräfte.",
+      laienText: "Die Behörde erlaubt die Arbeit nur, wenn mehrere Bedingungen gleichzeitig erfüllt sind. Vor allem muss die Person gut ausgebildet sein, und es darf sich keine passende Person im Inland finden.",
       refs: [ref("AIG", "18"), ref("AIG", "20"), ref("AIG", "21"), ref("AIG", "22"), ref("AIG", "23"), ref("AIG", "24")],
     });
     task("Arbeitgeber", "Stelle in der Schweiz und der EU/EFTA ausschreiben und Suchbemühungen dokumentieren (Inländervorrang).");
-    task("Arbeitgeber", "Gesuch um arbeitsmarktlichen Vorentscheid bei der kantonalen Arbeitsmarktbehörde einreichen (ZH: Amt für Wirtschaft).");
+    task("Arbeitgeber", "Gesuch durch den Arbeitgeber bei der kantonalen Arbeitsmarktbehörde einreichen (Zürich: Amt für Arbeit).");
     task("Arbeitgeber", "Orts-, berufs- und branchenüblichen Lohn nachweisen (Arbeitsvertrag, Lohnvergleich).");
     task("Arbeitnehmer:in", "Nach Zustimmung des SEM: Visum D bzw. Zusicherung der Bewilligung abwarten, dann einreisen.");
     if (!upTo4M) task("Arbeitnehmer:in", "Innert 14 Tagen nach Einreise bei der Wohngemeinde anmelden.");
@@ -566,22 +629,99 @@ export function runCheck(i: CheckInput): CheckResult {
       text: "Ausländische Absolventinnen und Absolventen einer Schweizer Hochschule können ohne Inländervorrang zugelassen werden, wenn ihre Tätigkeit von hohem wissenschaftlichem oder wirtschaftlichem Interesse ist.",
       refs: [ref("AIG", "21", "Abs. 3")],
     });
+    addAmpel();
     sanctionsAIG();
   }
 
+  function addAmpel() {
+    const yn = (v: YesNoUnknown | undefined): AmpelRow["tone"] => (v === "ja" ? "gruen" : v === "nein" ? "rot" : "gelb");
+    const rows: AmpelRow[] = [];
+    if (i.swissDegree) {
+      rows.push({
+        label: "Inländervorrang",
+        tone: "gruen",
+        text: "Kein Inländervorrang, sofern die Tätigkeit von hohem wissenschaftlichem oder wirtschaftlichem Interesse ist (Art. 21 Abs. 3 AIG).",
+        refs: [ref("AIG", "21", "Abs. 3")],
+      });
+    } else {
+      const t = yn(i.inlandSearch);
+      rows.push({
+        label: "Inländervorrang",
+        tone: t,
+        text:
+          t === "gruen"
+            ? "Stelle in der Schweiz und im EU/EFTA-Raum ausgeschrieben, dem RAV gemeldet; keine geeignete Person gefunden."
+            : t === "rot"
+              ? "Ohne Ausschreibung in der Schweiz und im EU/EFTA-Raum und ohne RAV-Meldung ist der Inländervorrang nicht erfüllt."
+              : "Suchbemühungen noch nicht geklärt; Ausschreibung, RAV-Meldung und Ergebnis dokumentieren.",
+        refs: [ref("AIG", "21", "Abs. 1")],
+      });
+    }
+    const w = yn(i.wageOk);
+    rows.push({
+      label: "Lohn- und Arbeitsbedingungen",
+      tone: w,
+      text:
+        w === "gruen"
+          ? "Lohn und Arbeitsbedingungen entsprechen den orts-, berufs- und branchenüblichen Bedingungen."
+          : w === "rot"
+            ? "Lohn bzw. Arbeitsbedingungen liegen unter dem orts-, berufs- und branchenüblichen Niveau."
+            : "Noch nicht geklärt; Lohnvergleich (z. B. Lohnrechner, GAV) vornehmen.",
+      refs: [ref("AIG", "22")],
+    });
+    const q = i.qualification ?? "";
+    rows.push({
+      label: "Persönliche Voraussetzungen",
+      tone: q === "kader" || q === "spezialist" ? "gruen" : q === "andere" ? "rot" : "gelb",
+      text:
+        q === "kader"
+          ? "Führungskraft: Qualifikationsanforderung erfüllt."
+          : q === "spezialist"
+            ? "Spezialist:in bzw. Hochschulabschluss mit mehrjähriger Berufserfahrung: Qualifikationsanforderung erfüllt."
+            : q === "andere"
+              ? "Zugelassen werden grundsätzlich nur Führungskräfte, Spezialist:innen und andere qualifizierte Arbeitskräfte; Ausnahmen nach Art. 23 Abs. 3 AIG prüfen."
+              : "Qualifikation noch nicht angegeben.",
+      refs: q === "andere" ? [ref("AIG", "23"), ref("AIG", "23", "Abs. 3")] : [ref("AIG", "23")],
+    });
+    rows.push({
+      label: "Gesamtwirtschaftliches Interesse und Höchstzahlen",
+      tone: "gelb",
+      text: "Wird von der Behörde beurteilt; Kontingente sind beschränkt.",
+      refs: [ref("AIG", "18"), ref("AIG", "20")],
+    });
+    ampel = rows;
+    ampelNotes = i.swissDegree
+      ? ["Nach dem Abschluss kann für sechs Monate eine Bewilligung zur Stellensuche erteilt werden (Art. 21 Abs. 3 AIG)."]
+      : [];
+    task("Arbeitgeber", "Nachweis der Suchbemühungen beilegen (Inserate, RAV-Meldung).");
+    task("Arbeitgeber", "Arbeitsvertrag mit Lohnangabe beilegen.");
+    task("Arbeitgeber", "Lebenslauf und Diplome der Person beilegen.");
+  }
+
+  function addGavHint() {
+    hints.push({
+      tone: "warn",
+      title: "GAV und Mindestlöhne",
+      text: "Allgemeinverbindlich erklärte GAV und Mindestlöhne beachten (Art. 2 EntsG).",
+      refs: [{ label: "Art. 2 EntsG" }],
+    });
+  }
+
   function thirdCountryPosting() {
-    path.push({ question: "Art der Tätigkeit", answer: "Entsendung durch ausländischen Arbeitgeber", consequence: "Grenzüberschreitende Dienstleistung." });
+    path.push({ question: "Art der Tätigkeit", answer: "Entsendung durch ausländischen Arbeitgeber", consequence: "Grenzüberschreitende Dienstleistung.", laienText: "Eine ausländische Firma schickt die Person für einen Auftrag in die Schweiz." });
     const byYear = workdaysByYear(start, end ?? addMonths(start, 12));
     const startYear = start.getUTCFullYear();
     const totals = Object.entries(byYear).map(([y, n]) => ({ y: +y, n: n + (+y === startYear ? i.usedDays : 0) }));
     const maxTotal = i.unbefristet ? 999 : Math.max(...totals.map((t) => t.n));
     const fromDayOne = SECTOR_FROM_DAY_ONE.includes(i.sector);
+    if (SECTOR_GAV.includes(i.sector)) addGavHint();
 
     if (i.senderInEuEfta && i.euLabourMarket12m && maxTotal <= 90) {
       path.push({
         question: "Entsendebetrieb / Arbeitsmarktzugang",
         answer: "Sitz in EU/EFTA, seit ≥ 12 Monaten regulär im EU/EFTA-Arbeitsmarkt",
         consequence: "Meldeverfahren wie für EU/EFTA-Staatsangehörige.",
+        laienText: "Weil die Firma in der EU/EFTA sitzt und die Person dort schon länger arbeiten darf, genügt eine Online-Meldung.",
         refs: [{ label: "Art. 5 FZA", url: FEDLEX.FZA }, anhangFZA("17")],
       });
       status = "meldung";
@@ -603,6 +743,7 @@ export function runCheck(i: CheckInput): CheckResult {
         question: "Einsatzdauer / Branche",
         answer: `${maxTotal} Tage im Kalenderjahr, ${SECTOR_LABEL[i.sector]}`,
         consequence: "8-Tage-Regel: bewilligungsfrei.",
+        laienText: "Kurze Einsätze von höchstens acht Tagen im Jahr brauchen keine Erlaubnis.",
         refs: [ref("VZAE", "14", "Abs. 1")],
       });
       status = "frei";
@@ -620,6 +761,9 @@ export function runCheck(i: CheckInput): CheckResult {
       question: "Einsatzdauer / Branche",
       answer: `${i.unbefristet ? "unbefristet" : maxTotal + " Tage im Kalenderjahr"}, ${SECTOR_LABEL[i.sector]}`,
       consequence: fromDayOne ? "Sensible Branche: Bewilligung ab dem ersten Tag." : "Mehr als 8 Tage: Bewilligung nötig.",
+      laienText: fromDayOne
+        ? "In dieser Branche braucht es schon ab dem ersten Tag eine Erlaubnis der Behörde."
+        : "Der Einsatz dauert länger als acht Tage im Jahr. Dafür braucht es eine Erlaubnis der Behörde.",
       refs: [ref("VZAE", "14", fromDayOne ? "Abs. 3" : "Abs. 1")],
     });
     status = "bewilligung";
@@ -650,7 +794,7 @@ export function runCheck(i: CheckInput): CheckResult {
       S: "Schutzstatus S",
       N: "Asylsuchende:r (Ausweis N)",
     };
-    path.push({ question: "Vorhandene Schweizer Bewilligung", answer: label[P], consequence: "Massgebend ist die bestehende Bewilligung." });
+    path.push({ question: "Vorhandene Schweizer Bewilligung", answer: label[P], consequence: "Massgebend ist die bestehende Bewilligung.", laienText: "Die Person hat schon einen Schweizer Ausweis. Er bestimmt, welche Arbeit sie annehmen darf." });
 
     switch (P) {
       case "C":
@@ -738,6 +882,9 @@ export function runCheck(i: CheckInput): CheckResult {
           question: "Nebenerwerb während Ausbildung",
           answer: `${i.weeklyHours} Std./Woche; Studium seit ≥ 6 Monaten: ${i.studySixMonths ? "ja" : "nein"}`,
           consequence: ok ? "Nebenerwerb bewilligungsfähig." : "Voraussetzungen nicht erfüllt.",
+          laienText: ok
+            ? "Studierende dürfen neben dem Studium etwas arbeiten, wenn die Behörde vorher zustimmt."
+            : "Studierende dürfen in den ersten sechs Monaten nicht und danach höchstens 15 Stunden pro Woche arbeiten (ausser in den Ferien).",
           refs: [ref("VZAE", "38")],
         });
         if (ok) {
@@ -840,7 +987,15 @@ export function runCheck(i: CheckInput): CheckResult {
   }
 
   function finish(): CheckResult {
-    return { status, headline, permitLabel, summary, refs, path, tasks, deadlines, hints, sanctions, sanctionRefs, durationInfo };
+    const kurzGesagt =
+      kurz ||
+      {
+        frei: "Kurz gesagt: Die Person darf arbeiten – es muss nichts gemeldet oder beantragt werden.",
+        meldung: "Kurz gesagt: Es braucht keinen neuen Ausweis, aber die Arbeit muss vor Beginn bei der Behörde gemeldet werden.",
+        bewilligung: "Kurz gesagt: Die Person darf erst arbeiten, wenn die Behörde es erlaubt hat – das Gesuch muss rechtzeitig vorher gestellt werden.",
+        unzulaessig: "Kurz gesagt: So wie geplant darf die Person in der Schweiz nicht arbeiten.",
+      }[status];
+    return { status, headline, permitLabel, summary, refs, path, tasks, deadlines, hints, sanctions, sanctionRefs, durationInfo, kurzGesagt, ampel, ampelNotes };
   }
 }
 
@@ -851,6 +1006,7 @@ function addVacancyHint(i: CheckInput, hints: Hint[], path: PathStep[]) {
       question: "Stellenmeldepflicht",
       answer: "Berufsart auf der Liste",
       consequence: "Stelle muss vor der Ausschreibung dem RAV gemeldet werden.",
+      laienText: "Für diesen Beruf muss die Stelle zuerst beim Arbeitsamt (RAV) gemeldet werden, bevor sie öffentlich ausgeschrieben wird.",
       refs: [ref("AIG", "21a", "Abs. 3")],
     });
     hints.push({
