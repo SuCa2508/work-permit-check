@@ -3,6 +3,7 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
+  ChevronDown,
   BookOpen,
   CalendarClock,
   Check,
@@ -23,6 +24,7 @@ import {
   LegalRef,
   Nationality,
   Permit,
+  Qualification,
   SECTOR_LABEL,
   SOURCES,
   Sector,
@@ -59,6 +61,10 @@ const EMPTY: CheckInput = {
   weeklyHours: 10,
   studySixMonths: true,
   vacancyListed: "unklar",
+  swissDegree: false,
+  qualification: "",
+  inlandSearch: "unklar",
+  wageOk: "unklar",
 };
 
 const CASES: { title: string; subtitle: string; input: Partial<CheckInput> }[] = [
@@ -196,6 +202,7 @@ export default function Index() {
   const [step, setStep] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
+  const [casesOpen, setCasesOpen] = useState(false);
 
   const set = <K extends keyof CheckInput>(k: K, v: CheckInput[K]) => setInput((p) => ({ ...p, [k]: v }));
   const errors = useMemo(() => validate(input), [input]);
@@ -203,10 +210,13 @@ export default function Index() {
 
   const showMode = input.nationality !== "CH" && input.permit === "keine";
   const isPosting = showMode && input.mode === "entsendung";
+  const preview = useMemo(() => (step === 2 && errors.length === 0 ? runCheck(input) : null), [step, input, errors]);
+  const showAmpelQuestions = !!preview?.ampel && preview.status === "bewilligung";
 
   const loadCase = (c: (typeof CASES)[number]) => {
     setInput({ ...EMPTY, ...c.input });
     setDone({});
+    setCasesOpen(false);
     setStep(3);
   };
   const reset = () => {
@@ -225,10 +235,21 @@ export default function Index() {
       `Bewilligung/Formalität: ${result.permitLabel}`,
       `Zeitraum: ${result.durationInfo}`,
       "",
+      result.kurzGesagt,
+      "",
       result.summary,
       "",
+      ...(result.ampel
+        ? [
+            "Voraussetzungs-Ampel:",
+            ...result.ampel.map((a) => `- [${a.tone.toUpperCase()}] ${a.label}: ${a.text} (${a.refs.map((r) => r.label).join("; ")})`),
+            ...(result.ampelNotes ?? []),
+            "Keine Erfolgsprognose: Auf eine Bewilligung besteht kein Anspruch; die Behörde entscheidet nach Ermessen (Art. 96 AIG).",
+            "",
+          ]
+        : []),
       "Prüfpfad:",
-      ...result.path.map((p, k) => `${k + 1}. ${p.question}: ${p.answer} → ${p.consequence}`),
+      ...result.path.map((p, k) => `${k + 1}. ${p.question}: ${p.answer}\n   Was heisst das? ${p.laienText}\n   Rechtlich: ${p.consequence}${p.refs?.length ? " (" + p.refs.map((r) => r.label).join("; ") + ")" : ""}`),
       "",
       "Fristen:",
       ...(result.deadlines.length ? result.deadlines.map((d) => `- ${d.label}: ${d.date}${d.indicative ? " (Richtwert)" : ""} [${d.basis}]`) : ["- keine"]),
@@ -325,14 +346,27 @@ export default function Index() {
               )}
             </div>
 
-            <aside className="space-y-2">
-              <h3 className="text-sm font-semibold text-slate-700">Oder Musterfall laden</h3>
+            <aside className="h-fit rounded-xl border border-slate-200 bg-white shadow-sm">
+              <button
+                type="button"
+                onClick={() => setCasesOpen((o) => !o)}
+                aria-expanded={casesOpen}
+                className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold text-slate-700"
+              >
+                Musterfälle für die Demo ({CASES.length})
+                <ChevronDown className={`h-4 w-4 transition-transform ${casesOpen ? "rotate-180" : ""}`} />
+              </button>
+              {casesOpen && (
+              <div className="space-y-2 border-t border-slate-200 p-3">
+              <p className="text-xs text-slate-500">Oder Musterfall laden</p>
               {CASES.map((c) => (
                 <button key={c.title} onClick={() => loadCase(c)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-left shadow-sm transition hover:border-red-300 hover:bg-red-50/40">
                   <span className="block text-sm font-medium">{c.title}</span>
                   <span className="block text-xs text-slate-500">{c.subtitle}</span>
                 </button>
               ))}
+              </div>
+              )}
             </aside>
           </div>
         )}
@@ -376,14 +410,6 @@ export default function Index() {
                 </div>
               </Field>
             </div>
-            <Field label="Branche" hint="Für einige Branchen gelten verschärfte Regeln (Entsendung, 8-Tage-Regel).">
-              <select className={inputCls} value={input.sector} onChange={(e) => set("sector", e.target.value as Sector)}>
-                {(Object.keys(SECTOR_LABEL) as Sector[]).map((s) => (
-                  <option key={s} value={s}>{SECTOR_LABEL[s]}</option>
-                ))}
-              </select>
-            </Field>
-
             {isPosting && (
               <div className="space-y-3 rounded-lg bg-slate-50 p-4">
                 <Field label="Im laufenden Kalenderjahr bereits beanspruchte Einsatztage in der Schweiz">
@@ -439,6 +465,13 @@ export default function Index() {
         {step === 2 && (
           <div className="space-y-5 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
             <h2 className="text-lg font-semibold">Angaben zur Stelle</h2>
+            <Field label="Branche" hint="Für einige Branchen gelten verschärfte Regeln (Entsendung, 8-Tage-Regel).">
+              <select className={inputCls} value={input.sector} onChange={(e) => set("sector", e.target.value as Sector)}>
+                {(Object.keys(SECTOR_LABEL) as Sector[]).map((s) => (
+                  <option key={s} value={s}>{SECTOR_LABEL[s]}</option>
+                ))}
+              </select>
+            </Field>
             {isPosting ? (
               <p className="text-sm text-slate-600">Bei einer Entsendung besetzt der Schweizer Auftraggeber keine Stelle. Die Stellenmeldepflicht ist deshalb nicht zu prüfen.</p>
             ) : (
@@ -453,6 +486,43 @@ export default function Index() {
                   ]}
                 />
               </Field>
+            )}
+            {showAmpelQuestions && (
+              <div className="space-y-5 rounded-lg bg-slate-50 p-4">
+                <p className="text-sm font-medium text-slate-800">Zusatzfragen zu den Zulassungsvoraussetzungen</p>
+                <Field label="Hat die Person einen Abschluss einer Schweizer Hochschule?">
+                  <Choice<"ja" | "nein">
+                    value={input.swissDegree ? "ja" : "nein"}
+                    onChange={(v) => set("swissDegree", v === "ja")}
+                    options={[["ja", "Ja"], ["nein", "Nein"]]}
+                  />
+                </Field>
+                <Field label="Qualifikation?">
+                  <Choice<Qualification>
+                    value={input.qualification ?? ""}
+                    onChange={(v) => set("qualification", v)}
+                    options={[
+                      ["kader", "Führungskraft"],
+                      ["spezialist", "Spezialist:in", "oder Hochschulabschluss mit mehrjähriger Berufserfahrung"],
+                      ["andere", "Andere"],
+                    ]}
+                  />
+                </Field>
+                <Field label="Wurde die Stelle in der Schweiz und im EU/EFTA-Raum ausgeschrieben, dem RAV gemeldet und keine geeignete Person gefunden?">
+                  <Choice
+                    value={input.inlandSearch ?? "unklar"}
+                    onChange={(v) => set("inlandSearch", v)}
+                    options={[["ja", "Ja"], ["nein", "Nein"], ["unklar", "Weiss nicht"]]}
+                  />
+                </Field>
+                <Field label="Entsprechen Lohn und Arbeitsbedingungen den orts-, berufs- und branchenüblichen Bedingungen?">
+                  <Choice
+                    value={input.wageOk ?? "unklar"}
+                    onChange={(v) => set("wageOk", v)}
+                    options={[["ja", "Ja"], ["nein", "Nein"], ["unklar", "Weiss nicht"]]}
+                  />
+                </Field>
+              </div>
             )}
             <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700">
               <p className="font-medium">Zusammenfassung Ihrer Angaben</p>
@@ -531,6 +601,7 @@ function ResultView({
 
   return (
     <div className="space-y-5">
+      <p className="rounded-xl border border-slate-200 bg-white px-5 py-4 text-base font-medium text-slate-900 shadow-sm">{result.kurzGesagt}</p>
       {/* Ergebnis-Banner */}
       <div className={`rounded-xl p-5 ring-1 ${st.bg} ${st.ring}`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -558,6 +629,32 @@ function ResultView({
         </div>
       </div>
 
+      {result.ampel && (
+        <Section icon={ShieldCheck} title="Voraussetzungs-Ampel">
+          <ul className="space-y-3">
+            {result.ampel.map((a) => (
+              <li key={a.label} className="flex items-start gap-3">
+                <span
+                  aria-label={a.tone === "gruen" ? "grün" : a.tone}
+                  className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full ${a.tone === "gruen" ? "bg-emerald-500" : a.tone === "gelb" ? "bg-amber-400" : "bg-rose-500"}`}
+                />
+                <div>
+                  <p className="text-sm font-medium">{a.label}</p>
+                  <p className="text-sm text-slate-600">{a.text}</p>
+                  <Refs refs={a.refs} />
+                </div>
+              </li>
+            ))}
+          </ul>
+          {result.ampelNotes?.map((n) => (
+            <p key={n} className="mt-3 text-sm text-slate-700">{n}</p>
+          ))}
+          <p className="mt-4 text-sm font-bold text-slate-900">
+            Keine Erfolgsprognose: Auf eine Bewilligung besteht kein Anspruch; die Behörde entscheidet nach Ermessen (Art. 96 AIG).
+          </p>
+        </Section>
+      )}
+
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Prüfpfad */}
         <Section icon={Scale} title="Prüfpfad">
@@ -567,8 +664,13 @@ function ResultView({
                 <span className="absolute -left-[27px] top-0.5 grid h-4 w-4 place-items-center rounded-full bg-slate-800 text-[10px] font-bold text-white">{k + 1}</span>
                 <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{p.question}</p>
                 <p className="text-sm font-medium text-slate-900">{p.answer}</p>
-                <p className="text-sm text-slate-600">→ {p.consequence}</p>
-                <Refs refs={p.refs} />
+                <p className="mt-2 text-xs font-semibold text-slate-700">Was heisst das?</p>
+                <p className="text-sm text-slate-800">{p.laienText}</p>
+                <details className="group mt-1.5">
+                  <summary className="cursor-pointer text-xs font-medium text-red-700 hover:underline">Rechtsgrundlage anzeigen</summary>
+                  <p className="mt-1 text-sm text-slate-600">→ {p.consequence}</p>
+                  <Refs refs={p.refs} />
+                </details>
               </li>
             ))}
           </ol>
