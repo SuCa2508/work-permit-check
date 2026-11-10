@@ -2,7 +2,7 @@
 
 # Leitstern
 
-HR-Teams beschäftigen ausländische Arbeitskräfte mit der richtigen Bewilligung oder Meldung
+HR-Teams erhalten in wenigen Minuten eine nachvollziehbare Ersteinschätzung, ob eine Meldung oder eine Bewilligung nötig ist, mit Rechtsgrundlage, Fristen und Checkliste.
 
 ## Kennzahl
 
