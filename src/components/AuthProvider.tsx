@@ -4,18 +4,21 @@ import { useRouter } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 
-const AuthContext = createContext<{ user: User | null; loading: boolean }>({ user: null, loading: true });
+const AuthContext = createContext<{ user: User | null; loading: boolean; recovery: boolean }>({ user: null, loading: true, recovery: false });
 export const useAccount = () => useContext(AuthContext);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [recovery, setRecovery] = useState(false);
   const router = useRouter();
   const queryClient = useQueryClient();
   useEffect(() => {
     let active = true;
     let transition = 0;
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "PASSWORD_RECOVERY") { setRecovery(true); setUser(session?.user ?? null); setLoading(false); return; }
       if (!["SIGNED_IN", "SIGNED_OUT", "USER_UPDATED"].includes(event)) return;
+      if (event === "SIGNED_OUT" || event === "USER_UPDATED") setRecovery(false);
       transition++;
       setUser(session?.user ?? null);
       setLoading(false);
@@ -29,5 +32,5 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
     return () => { active = false; subscription.unsubscribe(); };
   }, [router, queryClient]);
-  return <AuthContext.Provider value={{ user, loading }}>{children}</AuthContext.Provider>;
+  return <AuthContext.Provider value={{ user, loading, recovery }}>{children}</AuthContext.Provider>;
 }
