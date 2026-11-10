@@ -1,0 +1,5 @@
+- [x] Add email sign-in, registration and password recovery.
+- [x] Save and reopen personal checks; enforce owner/Admin read access.
+- [x] Verify policy tests, signed-out route protection and unchanged calculation engine.
+- [ ] Verify saving and reopening with a signed-in account: blocked because no registered account exists yet.
+- [ ] Assign first Admin: waiting for the user to identify a registered account.

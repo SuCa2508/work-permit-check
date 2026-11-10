@@ -1,4 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { AccountControls } from "@/components/AccountControls";
+import { SaveEntry } from "@/components/SaveEntry";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -274,7 +276,7 @@ export default function Index() {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       {/* Header */}
       <header className="border-b border-slate-200 bg-white print:border-none">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 py-4">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-4 px-4 py-4">
           <div className="flex items-center gap-3">
             <div className="grid h-9 w-9 place-items-center rounded-lg bg-red-600 text-white">
               <ShieldCheck className="h-5 w-5" />
@@ -284,6 +286,7 @@ export default function Index() {
               <p className="text-xs text-slate-500">Bewilligungs- und Meldepflicht-Check für HR</p>
             </div>
           </div>
+          <AccountControls />
           <button onClick={reset} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 print:hidden">
             <RotateCcw className="h-4 w-4" /> Neue Prüfung
           </button>
@@ -540,7 +543,7 @@ export default function Index() {
         )}
 
         {/* Schritt 4: Ergebnis */}
-        {step === 3 && result && <ResultView result={result} done={done} setDone={setDone} onPrint={() => window.print()} onCopy={copyProtocol} copied={copied} />}
+        {step === 3 && result && <><SaveEntry key={JSON.stringify(input)} input={input} result={result} done={done} /><ResultView result={result} done={done} setDone={setDone} onPrint={() => window.print()} onCopy={copyProtocol} copied={copied} /></>}
         {step === 3 && !result && (
           <div className="rounded-xl border border-rose-200 bg-rose-50 p-5 text-sm text-rose-800">
             Bitte die Angaben vervollständigen: {errors.join(" ")}
@@ -570,7 +573,7 @@ export default function Index() {
 
         <footer className="mt-10 border-t border-slate-200 pt-4 text-xs text-slate-500">
           Prototyp im Rahmen eines Leistungsnachweises Legal Tech. Keine Rechtsberatung. Rechtsstand November 2026; kantonale Praxis und Einzelfallumstände vorbehalten.
-          Alle Angaben werden ausschliesslich lokal im Browser verarbeitet und nicht gespeichert oder übermittelt.
+          Berechnungen erfolgen lokal im Browser. Beim Speichern werden Eingaben, Ergebnis und Checkliste Ihrem Konto zugeordnet in Lovable Cloud gespeichert; Admins können alle gespeicherten Einträge einsehen.
         </footer>
       </main>
     </div>
@@ -581,13 +584,14 @@ export default function Index() {
 /* Ergebnisansicht                                                      */
 /* ------------------------------------------------------------------ */
 
-function ResultView({
+export function ResultView({
   result,
   done,
   setDone,
   onPrint,
   onCopy,
   copied,
+  readOnly = false,
 }: {
   result: CheckResult;
   done: Record<string, boolean>;
@@ -595,6 +599,7 @@ function ResultView({
   onPrint: () => void;
   onCopy: () => void;
   copied: boolean;
+  readOnly?: boolean;
 }) {
   const st = STATUS_STYLE[result.status];
   const doneCount = result.tasks.filter((t) => done[t.id]).length;
@@ -715,7 +720,7 @@ function ResultView({
           {result.tasks.map((t) => (
             <li key={t.id}>
               <label className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-slate-50">
-                <input type="checkbox" className="mt-0.5 h-4 w-4 accent-red-600" checked={!!done[t.id]} onChange={(e) => setDone((p) => ({ ...p, [t.id]: e.target.checked }))} />
+                <input type="checkbox" disabled={readOnly} className="mt-0.5 h-4 w-4 accent-red-600" checked={!!done[t.id]} onChange={(e) => setDone((p) => ({ ...p, [t.id]: e.target.checked }))} />
                 <span className={`text-sm ${done[t.id] ? "text-slate-400 line-through" : "text-slate-800"}`}>
                   <span className="mr-2 rounded bg-slate-100 px-1.5 py-0.5 text-xs font-medium text-slate-600">{t.who}</span>
                   {t.text}
