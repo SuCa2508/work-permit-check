@@ -8,3 +8,6 @@
 > Commits you push to the connected branch sync back to Lovable and show up in
 > the editor, so keep the branch in a working state.
 <!-- LOVABLE:END -->
+
+- Persist saved checks as input/result/checklist snapshots in Cloud with owner-scoped RLS; Admin grants read-only cross-owner access to preserve original results.
+- Keep one root auth provider/listener; gate saved-entry routes under the integration-style client-only authenticated layout.
