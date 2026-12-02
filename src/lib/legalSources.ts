@@ -2,7 +2,7 @@ import { FEDLEX as ENGINE_FEDLEX } from "./permitEngine";
 
 export const LEGAL_AS_OF = "1. Januar 2027";
 export const STELLENMELDEPFLICHT_JAHR = 2027;
-export const FEDLEX = {
+export const FEDLEX: Record<string, string> = {
   ...ENGINE_FEDLEX,
   VFP: "https://www.fedlex.admin.ch/eli/cc/2002/261/de",
   EntsG: "https://www.fedlex.admin.ch/eli/cc/2003/231/de",
@@ -27,7 +27,7 @@ export const LEGAL_SOURCES = [
 
 export function articleUrl(label: string): string | undefined {
   const law = label.match(/\b(FZA|AIG|VZAE|VFP|AsylG|EntsG|EntsV|AVG|AVV|DBG|DSG)\b/)?.[1];
-  const art = label.match(/Art\.\s*(\d+)\s*([a-z])?\b/) ;
+  const art = label.match(/Art\.\s*(\d+)\s*([a-z]+)?\b/);
   if (!law || !FEDLEX[law]) return undefined;
   return FEDLEX[law] + (art ? `#art_${art[1]}${art[2] ? `_${art[2]}` : ""}` : "");
 }

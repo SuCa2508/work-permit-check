@@ -2,7 +2,7 @@ import { Fragment } from "react";
 import { articleUrl } from "@/lib/legalSources";
 
 export function LegalText({ text }: { text: string }) {
-  const pattern = /Art\.\s*\d+\s*[a-z]?(?:\s*[––-]\s*\d+\s*[a-z]?|\s*(?:und|,|bis)\s*\d+\s*[a-z]?)*(?:\s+Abs\.\s*\d+(?:\s*(?:und|,|bis)\s*\d+)*|\s+lit\.\s*[a-z]|\s+ff\.|\s+Anhang\s+I)*\s+(?:FZA|AIG|VZAE|VFP|AsylG|EntsG|EntsV|AVG|AVV|DBG|DSG)\b/g;
+  const pattern = /Art\.\s*\d+\s*[a-z]*(?:\s*[––-]\s*\d+\s*[a-z]*|\s*(?:und|,|bis)\s*\d+\s*[a-z]*)*(?:\s+Abs\.\s*\d+[a-z]*(?:\s*(?:und|,|bis)\s*\d+)*|\s+lit\.\s*[a-z]|\s+ff\.|\s+Anhang\s+I)*\s+(?:FZA|AIG|VZAE|VFP|AsylG|EntsG|EntsV|AVG|AVV|DBG|DSG)\b/g;
   const parts = [];
   let offset = 0;
   for (const match of text.matchAll(pattern)) {

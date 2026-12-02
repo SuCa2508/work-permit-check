@@ -14,6 +14,7 @@ export function ProtocolExport({ input, result, done, title = "", checkedAt, met
   const [ready, setReady] = useState<{ blob: Blob; filename: string; deliver: (blob: Blob, filename: string) => Promise<void> } | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  useEffect(() => { setCaseTitle(title); setReady(null); }, [title]);
   useEffect(() => {
     let active = true;
     if (suppliedMetadata) { setMetadata(suppliedMetadata); return; }

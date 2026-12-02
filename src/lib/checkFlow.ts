@@ -39,10 +39,16 @@ export function clarificationResult(reason: string): PresentedResult {
 export function presentResult(input: CheckInput, raw: CheckResult): PresentedResult {
   const text = (value: string) => value.replace(/Seit dem 1\. Dezember 2025/g, "Seit Herbst 2025");
   const result: PresentedResult = { ...raw, legalAsOf: LEGAL_AS_OF, summary: text(raw.summary), hints: raw.hints.map(h => ({ ...h, text: text(h.text) })) };
+  if (input.nationality === "CH") result.durationInfo = "Schweizer Staatsangehörigkeit – keine weiteren ausländerrechtlichen Angaben nötig";
   result.hints = result.hints.filter(h => h.title !== "Kroatien" && h.title !== "Höchstzahlen des Folgejahres").map(h => h.title === "Zukunft des Status S" ? { ...h, text: STATUS_S_FUTURE } : h);
   if (input.nationality === "EU" && input.country === "HR") result.hints.push({ tone: "info", title: "Kroatien", text: CROATIA_TEXT });
   // Do not overwrite quota exemptions (short stays and third-country cross-border permits).
-  if (/unterliegt den Höchstzahlen|ab 120 Tagen gelten die Höchstzahlen/.test(raw.summary)) result.hints.push({ tone: "info", title: "Jährliche Höchstzahlen", text: QUOTA_TEXT });
+  const quotaApplies = /unterliegt den Höchstzahlen|ab 120 Tagen gelten die Höchstzahlen/.test(raw.summary);
+  if (quotaApplies) {
+    result.summary = result.summary.replace("Sie unterliegt den Höchstzahlen und allen Zulassungsvoraussetzungen nach Art. 18–24 AIG.", `Es gelten die Zulassungsvoraussetzungen nach Art. 18–24 AIG. ${QUOTA_TEXT}`).replace("ab 120 Tagen gelten die Höchstzahlen für Dienstleistungserbringende.", `ab 120 Tagen gilt: ${QUOTA_TEXT}`);
+  }
+  result.hints = result.hints.map(h => h.title === "Vereinigtes Königreich" ? { ...h, text: h.text.replace("Für neu Zuziehende gelten separate Höchstzahlen.", QUOTA_TEXT) } : h);
+  if (raw.ampel) result.ampel = raw.ampel.map(a => a.label.includes("Höchstzahlen") ? { ...a, text: /nicht an die Höchstzahlen|Höchstzahlen gelten nicht/.test(raw.summary) ? "Das gesamtwirtschaftliche Interesse wird von der Behörde beurteilt. Für diesen Fall gilt die im Ergebnis beschriebene Ausnahme von den Höchstzahlen." : `Das gesamtwirtschaftliche Interesse wird von der Behörde beurteilt. ${QUOTA_TEXT}` } : a);
   result.hints = result.hints.map(h => h.title.startsWith("Stellenmeldepflicht") ? { ...h, text: `Stellenmeldepflicht ${STELLENMELDEPFLICHT_JAHR}: ${h.text.includes("Die Stelle ist dem RAV") ? h.text : "Prüfen Sie die Berufsart im aktuellen Check-Up des SECO."}`, refs: [{ label: "Art. 21a AIG" }, { label: "Art. 53a ff. AVV" }, ...(h.refs?.filter(r => r.label.includes("117a")) ?? [])] } : h);
   return result;
 }

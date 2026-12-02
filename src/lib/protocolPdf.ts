@@ -20,10 +20,12 @@ export function buildProtocol(input: CheckInput, result: PresentedResult, done: 
   const doc = new jsPDF({ format: "a4", unit: "mm" });
   let y = 30;
   function table(heading: string, rows: string[][], headers: string[] = ["Angabe", "Inhalt"], checklist = false) {
-    if (y > 238) { doc.addPage(); y = 30; }
+    const first = rows[0] ?? [];
+    const firstRowLines = Math.max(...first.map((cell, index) => doc.splitTextToSize(printable(cell), index === 0 ? 54 : 112).length), 1);
+    if (y + 20 + firstRowLines * 4 > 262) { doc.addPage(); y = 30; }
     doc.setFont("helvetica", "bold"); doc.setFontSize(12);
     doc.text(heading, 16, y); y += 5;
-    autoTable(doc, { startY: y, head: [headers], body: rows.map(row => row.map(printable)), theme: "plain", margin: { top: 30, bottom: 35, left: 16, right: 16 }, styles: { font: "helvetica", fontSize: 9, cellPadding: 2.5, overflow: "linebreak" }, headStyles: { fontStyle: "bold" }, columnStyles: { 0: { cellWidth: checklist ? 10 : 45 } }, rowPageBreak: "avoid", didDrawCell: data => {
+    autoTable(doc, { startY: y, head: [headers], body: rows.map(row => row.map(printable)), theme: "plain", margin: { top: 30, bottom: 35, left: 16, right: 16 }, styles: { font: "helvetica", fontSize: 9, cellPadding: 2.5, overflow: "linebreak" }, headStyles: { fontStyle: "bold" }, columnStyles: { 0: { cellWidth: checklist ? 10 : 60 } }, rowPageBreak: "avoid", didParseCell: data => { if (checklist && data.column.index === 0) data.cell.text = []; }, didDrawCell: data => {
       if (checklist && data.section === "body" && data.column.index === 0) {
         doc.rect(data.cell.x + 2, data.cell.y + 3, 3, 3);
         if (data.cell.raw === "x") { doc.setFontSize(9); doc.text("x", data.cell.x + 2.7, data.cell.y + 5.6); }

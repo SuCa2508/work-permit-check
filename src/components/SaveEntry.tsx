@@ -18,7 +18,7 @@ export function SaveEntry({ input, result, done, title, onTitleChange }: { input
   async function save() {
     if (!user || busy) return;
     setBusy(true); setMessage("");
-    const { error } = await supabase.from("permit_entries").insert({ user_id: user.id, title: title.trim() || result.headline.slice(0, 200), input: JSON.parse(JSON.stringify(input)) as Json, result: JSON.parse(JSON.stringify(result)) as Json, checklist: done });
+    const { error } = await supabase.from("permit_entries").insert({ user_id: user.id, title: title.trim() || result.headline.slice(0, 200), input: JSON.parse(JSON.stringify(input)) as NonNullable<Json>, result: JSON.parse(JSON.stringify(result)) as NonNullable<Json>, checklist: done });
     setMessage(error ? "Speichern fehlgeschlagen. Bitte erneut versuchen." : "Eintrag gespeichert.");
     if (!error) void queryClient.invalidateQueries({ queryKey: ["entries"] });
     setBusy(false);

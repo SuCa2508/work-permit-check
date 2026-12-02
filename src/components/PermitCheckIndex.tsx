@@ -129,7 +129,7 @@ function Field({ label, hint, children, error }: { label: string; hint?: string;
   return (
     <label className="block">
       <span className="text-sm font-medium text-foreground">{label}</span>
-      {hint && <span className="mt-0.5 block text-xs text-muted0">{hint}</span>}
+      {hint && <span className="mt-0.5 block text-xs text-muted-foreground"><LegalText text={hint} /></span>}
       <div className={`mt-1.5 ${error ? "rounded-md ring-1 ring-destructive [&_input]:border-destructive [&_select]:border-destructive" : ""}`}>{children}</div>
       {error && <span role="alert" className="mt-1 block text-xs text-destructive">{error}</span>}
     </label>
@@ -147,12 +147,12 @@ function Choice<T extends string>({ value, onChange, options }: { value: T; onCh
           key={v}
           type="button"
           onClick={() => onChange(v)}
-          className={`h-auto justify-start whitespace-normal rounded-lg border px-3 py-2.5 text-left text-sm transition ${
+          className={`h-auto flex-col items-start justify-start gap-0 whitespace-normal rounded-lg border px-3 py-2.5 text-left text-sm transition ${
             value === v ? "border-primary bg-primary-soft text-primary ring-2 ring-primary/20" : "border-input bg-background text-foreground hover:border-muted-foreground"
           }`}
         >
           <span className="font-medium">{label}</span>
-          {sub && <span className="mt-0.5 block text-xs text-muted0">{sub}</span>}
+          {sub && <span className="mt-0.5 block text-xs text-muted-foreground">{sub}</span>}
         </Button>
       ))}
     </div>
@@ -264,20 +264,20 @@ export default function Index() {
       ...(result.ampel
         ? [
             "Voraussetzungs-Ampel:",
-            ...result.ampel.map((a) => `- [${a.tone.toUpperCase()}] ${a.label}: $<LegalText text={a.text} /> (${a.refs.map((r) => r.label).join("; ")})`),
+            ...result.ampel.map((a) => `- [${a.tone.toUpperCase()}] ${a.label}: ${a.text} (${a.refs.map((r) => r.label).join("; ")})`),
             ...(result.ampelNotes ?? []),
             "Keine Erfolgsprognose: Auf eine Bewilligung besteht kein Anspruch; die Behörde entscheidet nach Ermessen (Art. 96 AIG).",
             "",
           ]
         : []),
       "Prüfpfad:",
-      ...result.path.map((p, k) => `${k + 1}. $<LegalText text={p.question} />: $<LegalText text={p.answer} />\n   Was heisst das? $<LegalText text={p.laienText} />\n   Rechtlich: $<LegalText text={p.consequence} />${p.refs?.length ? " (" + p.refs.map((r) => r.label).join("; ") + ")" : ""}`),
+      ...result.path.map((p, k) => `${k + 1}. ${p.question}: ${p.answer}\n   Was heisst das? ${p.laienText}\n   Rechtlich: ${p.consequence}${p.refs?.length ? " (" + p.refs.map((r) => r.label).join("; ") + ")" : ""}`),
       "",
       "Fristen:",
-      ...(result.deadlines.length ? result.deadlines.map((d) => `- ${d.label}: ${d.date}${d.indicative ? " (Richtwert)" : ""} [$<LegalText text={d.basis} />]`) : ["- keine"]),
+      ...(result.deadlines.length ? result.deadlines.map((d) => `- ${d.label}: ${d.date}${d.indicative ? " (Richtwert)" : ""} [${d.basis}]`) : ["- keine"]),
       "",
       "Aufgaben:",
-      ...result.tasks.map((t) => `- [${done[t.id] ? "x" : " "}] (${t.who}) $<LegalText text={t.text} />`),
+      ...result.tasks.map((t) => `- [${done[t.id] ? "x" : " "}] (${t.who}) ${t.text}`),
       "",
       "Rechtsgrundlagen: " + result.refs.map((r) => r.label).join("; "),
       "",
@@ -303,12 +303,12 @@ export default function Index() {
             </div>
             <div className="min-w-0">
               <h1 className="truncate text-lg font-bold leading-tight">PermitCheck CH</h1>
-              <p className="text-xs text-muted0">Bewilligungs- und Meldepflicht-Check für HR</p>
+              <p className="text-xs text-muted-foreground">Bewilligungs- und Meldepflicht-Check für HR</p>
             </div>
           </Link>
-          <AccountControls />
-          <Button variant="ghost" onClick={reset} className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted print:hidden">
-            <RotateCcw className="h-4 w-4" /> Neue Prüfung
+          <div className="col-span-2 min-w-0 sm:contents"><AccountControls /></div>
+          <Button variant="ghost" onClick={reset} aria-label="Neue Prüfung" title="Neue Prüfung" className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted print:hidden">
+            <RotateCcw className="h-4 w-4" /> <span className="hidden sm:inline">Neue Prüfung</span>
           </Button>
         </div>
       </header>
@@ -323,7 +323,7 @@ export default function Index() {
                 onClick={() => k <= step && setStep(k)}
                 className={`flex items-center gap-2 ${k === step ? "font-semibold text-primary" : k < step ? "text-foreground" : "text-muted-foreground"}`}
               >
-                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs ${k === step ? "bg-primary text-primary-foreground" : k < step ? "bg-foreground text-primary-foreground" : "bg-border text-muted0"}`}>
+                <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs ${k === step ? "bg-primary text-primary-foreground" : k < step ? "bg-foreground text-primary-foreground" : "bg-border text-muted-foreground"}`}>
                   {k < step ? <Check className="h-3.5 w-3.5" /> : k + 1}
                 </span>
                 <span className="hidden sm:inline">{s}</span>
@@ -354,7 +354,7 @@ export default function Index() {
                 <Field label="Staat" hint="EU/EFTA-Staat auswählen." error={errorsByField.country}>
                   <select className={inputCls} value={input.country} onChange={(e) => set("country", e.target.value)}>
                     {EU_COUNTRIES.map(([c, n]) => (
-                      <option key={c} value={c}><LegalText text={n} /></option>
+                      <option key={c} value={c}>{n}</option>
                     ))}
                   </select>
                 </Field>
@@ -382,11 +382,11 @@ export default function Index() {
               </Button>
               {casesOpen && (
               <div className="space-y-2 border-t border-border p-3">
-              <p className="text-xs text-muted0">Oder Musterfall laden</p>
+              <p className="text-xs text-muted-foreground">Oder Musterfall laden</p>
               {CASES.map((c) => (
                 <Button variant="ghost" key={c.title} onClick={() => loadCase(c)} className="h-auto w-full flex-col items-start whitespace-normal rounded-lg border border-border bg-background px-3 py-2 text-left shadow-sm transition hover:border-primary hover:bg-primary-soft/40">
                   <span className="block text-sm font-medium">{c.title}</span>
-                  <span className="block text-xs text-muted0">{c.subtitle}</span>
+                  <span className="block text-xs text-muted-foreground">{c.subtitle}</span>
                 </Button>
               ))}
               </div>
@@ -642,7 +642,7 @@ export function ResultView({
               <p className={`text-xs font-semibold uppercase tracking-wide ${st.text}`}>{st.label}</p>
               <h2 className="text-xl font-bold text-foreground">{result.headline}</h2>
               <p className="mt-1 text-sm font-medium text-foreground">{result.permitLabel}</p>
-              <p className="mt-0.5 text-xs text-muted0">{result.durationInfo}</p>
+              <p className="mt-0.5 text-xs text-muted-foreground">{result.durationInfo}</p>
             </div>
           </div>
           <div className="grid gap-2 sm:flex sm:flex-wrap print:hidden">
@@ -668,7 +668,7 @@ export function ResultView({
               <li key={a.label} className="flex items-start gap-3">
                 <span
                   aria-label={a.tone === "gruen" ? "grün" : a.tone}
-                  className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full ${a.tone === "gruen" ? "bg-success-soft0" : a.tone === "gelb" ? "bg-warning" : "bg-danger-soft0"}`}
+                  className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full ${a.tone === "gruen" ? "bg-success" : a.tone === "gelb" ? "bg-warning" : "bg-destructive"}`}
                 />
                 <div>
                   <p className="text-sm font-medium">{a.label}</p>
@@ -679,7 +679,7 @@ export function ResultView({
             ))}
           </ul>
           {result.ampelNotes?.map((n) => (
-            <p key=<LegalText text={n} /> className="mt-3 text-sm text-foreground"><LegalText text={n} /></p>
+            <p key={n} className="mt-3 text-sm text-foreground"><LegalText text={n} /></p>
           ))}
           <p className="mt-4 text-sm font-bold text-foreground">
             <LegalText text="Keine Erfolgsprognose: Auf eine Bewilligung besteht kein Anspruch; die Behörde entscheidet nach Ermessen (Art. 96 AIG)." />
@@ -694,7 +694,7 @@ export function ResultView({
             {result.path.map((p, k) => (
               <li key={k} className="relative">
                 <span className="absolute -left-[27px] top-0.5 grid h-4 w-4 place-items-center rounded-full bg-foreground text-[10px] font-bold text-primary-foreground">{k + 1}</span>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted0"><LegalText text={p.question} /></p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"><LegalText text={p.question} /></p>
                 <p className="text-sm font-medium text-foreground"><LegalText text={p.answer} /></p>
                 <p className="mt-2 text-xs font-semibold text-foreground">Was heisst das?</p>
                 <p className="text-sm text-foreground"><LegalText text={p.laienText} /></p>
@@ -719,7 +719,7 @@ export function ResultView({
                   <li key={d.label} className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg px-3 py-2 ${d.overdue ? "bg-danger-soft" : "bg-muted"}`}>
                     <div>
                       <p className="text-sm font-medium">{d.label}</p>
-                      <p className="text-xs text-muted0"><LegalText text={d.basis} />{d.indicative ? " · Richtwert" : ""}</p>
+                      <p className="text-xs text-muted-foreground"><LegalText text={d.basis} />{d.indicative ? " · Richtwert" : ""}</p>
                     </div>
                     <div className="shrink-0 text-right">
                       <p className={`text-sm font-semibold ${d.overdue ? "text-destructive" : "text-foreground"}`}>{d.date}</p>
