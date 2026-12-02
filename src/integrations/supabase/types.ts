@@ -16,29 +16,30 @@ export type Database = {
     Tables: {
       permit_entries: {
         Row: {
-          checklist: Json
+          checklist: NonNullable<Json>
           created_at: string
           id: string
-          input: Json
-          result: Json
+          input: NonNullable<Json>
+          result: NonNullable<Json>
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          checklist?: Json
+          checklist?: NonNullable<Json>
           created_at?: string
           id?: string
-          input: Json
-          result: Json
+          input: NonNullable<Json>
+          result: NonNullable<Json>
           title: string
           user_id?: string
         }
         Update: {
-          checklist?: Json
+          checklist?: NonNullable<Json>
           created_at?: string
           id?: string
-          input?: Json
-          result?: Json
+          input?: NonNullable<Json>
+          result?: NonNullable<Json>
           title?: string
           user_id?: string
         }
@@ -50,6 +51,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           role: Database["public"]["Enums"]["app_role"]
