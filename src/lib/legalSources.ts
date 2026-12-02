@@ -1,0 +1,44 @@
+import { FEDLEX as ENGINE_FEDLEX } from "./permitEngine";
+
+export const LEGAL_AS_OF = "1. Januar 2027";
+export const STELLENMELDEPFLICHT_JAHR = 2027;
+export const FEDLEX = {
+  ...ENGINE_FEDLEX,
+  VFP: "https://www.fedlex.admin.ch/eli/cc/2002/261/de",
+  EntsG: "https://www.fedlex.admin.ch/eli/cc/2003/231/de",
+  EntsV: "https://www.fedlex.admin.ch/eli/cc/2003/232/de",
+  AVG: "https://www.fedlex.admin.ch/eli/cc/1991/392_392_392/de",
+  AVV: "https://www.fedlex.admin.ch/eli/cc/1991/408_408_408/de",
+  DSG: "https://www.fedlex.admin.ch/eli/cc/2022/491/de",
+};
+export const LEGAL_SOURCES = [
+  { abbr: "FZA", title: "Abkommen zwischen der Schweizerischen Eidgenossenschaft einerseits und der Europäischen Gemeinschaft und ihren Mitgliedstaaten andererseits über die Freizügigkeit", sr: "0.142.112.681" },
+  { abbr: "AIG", title: "Bundesgesetz über die Ausländerinnen und Ausländer und über die Integration", sr: "142.20" },
+  { abbr: "VZAE", title: "Verordnung über Zulassung, Aufenthalt und Erwerbstätigkeit", sr: "142.201" },
+  { abbr: "VFP", title: "Verordnung über den freien Personenverkehr zwischen der Schweiz und der Europäischen Union und deren Mitgliedstaaten, zwischen der Schweiz und dem Vereinigten Königreich sowie unter den Mitgliedstaaten der Europäischen Freihandelsassoziation", sr: "142.203" },
+  { abbr: "AsylG", title: "Asylgesetz", sr: "142.31" },
+  { abbr: "EntsG", title: "Bundesgesetz über die flankierenden Massnahmen bei entsandten Arbeitnehmerinnen und Arbeitnehmern und über die Kontrolle der in Normalarbeitsverträgen vorgesehenen Mindestlöhne", sr: "823.20" },
+  { abbr: "EntsV", title: "Verordnung über die in die Schweiz entsandten Arbeitnehmerinnen und Arbeitnehmer", sr: "823.201" },
+  { abbr: "AVG", title: "Bundesgesetz über die Arbeitsvermittlung und den Personalverleih", sr: "823.11" },
+  { abbr: "AVV", title: "Verordnung über die Arbeitsvermittlung und den Personalverleih", sr: "823.111" },
+  { abbr: "DBG", title: "Bundesgesetz über die direkte Bundessteuer", sr: "642.11" },
+  { abbr: "DSG", title: "Bundesgesetz über den Datenschutz", sr: "235.1" },
+].map(source => ({ ...source, url: FEDLEX[source.abbr] ?? "" }));
+
+export function articleUrl(label: string): string | undefined {
+  const law = label.match(/\b(FZA|AIG|VZAE|VFP|AsylG|EntsG|EntsV|AVG|AVV|DBG|DSG)\b/)?.[1];
+  const art = label.match(/Art\.\s*(\d+)\s*([a-z])?\b/) ;
+  if (!law || !FEDLEX[law]) return undefined;
+  return FEDLEX[law] + (art ? `#art_${art[1]}${art[2] ? `_${art[2]}` : ""}` : "");
+}
+
+export const CROATIA_TEXT = "Für kroatische Staatsangehörige gilt die volle Personenfreizügigkeit. Die Übergangsregelung des Kroatien-Protokolls zum FZA ist am 31. Dezember 2026 abgelaufen; Kontingente können nicht mehr eingeführt werden. Es gelten dieselben Regeln wie für die übrigen EU/EFTA-Staaten.";
+export const QUOTA_TEXT = "Die Bewilligung wird an die Höchstzahlen nach Anhang 1–4 VZAE angerechnet. Die Zahlen legt der Bundesrat jährlich fest.";
+export const STATUS_S_FUTURE = "Der Bundesrat prüft eine Neuregelung des Schutzstatus S ab März 2027. Fällt der Status S weg, prüft die Behörde die Erwerbstätigkeit nach den allgemeinen Regeln für Drittstaatsangehörige. Aktuellen Stand beim SEM prüfen.";
+export const CHANGELOG = [
+  { date: "02.12.2026", change: "Quellenführung und Rechtsstand eingeführt", rule: "Alle Rechtsquellen und Prüfprotokolle" },
+  { date: "02.12.2026", change: "Volle Personenfreizügigkeit für Kroatien erläutert", rule: "Kroatien / EU-EFTA" },
+  { date: "02.12.2026", change: "Schutzstatus S: Herbst 2025 und Hinweis zum Wegfall ergänzt", rule: "Erwerbstätigkeit mit Schutzstatus S" },
+  { date: "02.12.2026", change: "Stellenmeldepflicht auf 2027 und SECO-Check-Up verwiesen", rule: "Art. 21a AIG / Art. 53a ff. AVV" },
+  { date: "02.12.2026", change: "Höchstzahlen ohne feste Zahlen mit jährlicher Festlegung erläutert", rule: "Anhang 1–4 VZAE; bestehende Ausnahmen unverändert" },
+];

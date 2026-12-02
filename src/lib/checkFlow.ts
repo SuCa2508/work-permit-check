@@ -1,0 +1,71 @@
+import { runCheck, validate, type CheckInput, type CheckResult } from "./permitEngine";
+import { CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR } from "./legalSources";
+
+export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string };
+export type FieldErrors = Partial<Record<keyof CheckInput, string>>;
+
+export function fieldErrors(input: CheckInput, today = new Date()): FieldErrors {
+  if (input.nationality === "CH") return {};
+  const errors: FieldErrors = {};
+  if (input.nationality === "EU" && !input.country) errors.country = "Bitte einen Staat auswählen.";
+  const dateValid = (value: string) => /^\d{4}-\d{2}-\d{2}$/.test(value) && Number.isFinite(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+  if (!dateValid(input.startDate)) errors.startDate = "Bitte ein gültiges Startdatum erfassen.";
+  else {
+    const limit = new Date(today);
+    limit.setUTCFullYear(limit.getUTCFullYear() + 2);
+    if (input.startDate > limit.toISOString().slice(0, 10)) errors.startDate = "Der Beginn darf höchstens zwei Jahre in der Zukunft liegen.";
+  }
+  if (!input.unbefristet) {
+    if (!dateValid(input.endDate)) errors.endDate = "Bitte ein Enddatum erfassen oder «Unbefristet» wählen.";
+    else if (input.endDate < input.startDate) errors.endDate = "Das Enddatum liegt vor dem Startdatum.";
+  }
+  if (!Number.isFinite(input.usedDays) || input.usedDays < 0 || input.usedDays > 366) errors.usedDays = "Bitte zwischen 0 und 366 Einsatztage erfassen.";
+  if (input.permit === "B_STUDENT" && (!Number.isFinite(input.weeklyHours) || input.weeklyHours < 0)) errors.weeklyHours = "Bitte ein gültiges Pensum erfassen.";
+  if ((input.nationality === "DRITT" || input.nationality === "UK") && input.permit === "keine" && input.mode === "anstellung" && !input.qualification) errors.qualification = "Bitte eine Qualifikation auswählen.";
+  return errors;
+}
+
+export function stepErrors(input: CheckInput, step: number, today = new Date()): FieldErrors {
+  const all = fieldErrors(input, today);
+  const fields: (keyof CheckInput)[] = step === 0 ? ["country"] : step === 1 ? ["startDate", "endDate", "usedDays", "weeklyHours"] : ["qualification"];
+  return Object.fromEntries(Object.entries(all).filter(([key]) => fields.includes(key as keyof CheckInput)));
+}
+
+export function clarificationResult(reason: string): PresentedResult {
+  return { status: "bewilligung", needsClarification: true, legalAsOf: LEGAL_AS_OF, headline: "Individuelle Abklärung nötig", permitLabel: "Keine automatische Einstufung möglich", summary: `${reason} Bitte kontaktieren Sie das kantonale Migrationsamt, bevor die Tätigkeit beginnt.`, kurzGesagt: "Kurz gesagt: Dieser Fall muss individuell mit dem kantonalen Migrationsamt geklärt werden.", durationInfo: "", refs: [], path: [{ question: "Abdeckung der Prüfung", answer: "Nicht vollständig abgedeckt", consequence: reason, laienText: "Die App kann diesen Teil des Falls nicht zuverlässig beurteilen." }], deadlines: [], hints: [], sanctions: "", sanctionRefs: [], tasks: [{ id: "clarify", who: "Arbeitgeber", text: "Sachverhalt und Ausweis dem kantonalen Migrationsamt zur individuellen Abklärung vorlegen." }] };
+}
+
+// Presentation only: decisions, exceptions, deadlines and tasks remain the engine's output.
+export function presentResult(input: CheckInput, raw: CheckResult): PresentedResult {
+  const text = (value: string) => value.replace(/Seit dem 1\. Dezember 2025/g, "Seit Herbst 2025");
+  const result: PresentedResult = { ...raw, legalAsOf: LEGAL_AS_OF, summary: text(raw.summary), hints: raw.hints.map(h => ({ ...h, text: text(h.text) })) };
+  result.hints = result.hints.filter(h => h.title !== "Kroatien" && h.title !== "Höchstzahlen des Folgejahres").map(h => h.title === "Zukunft des Status S" ? { ...h, text: STATUS_S_FUTURE } : h);
+  if (input.nationality === "EU" && input.country === "HR") result.hints.push({ tone: "info", title: "Kroatien", text: CROATIA_TEXT });
+  // Do not overwrite quota exemptions (short stays and third-country cross-border permits).
+  if (/unterliegt den Höchstzahlen|ab 120 Tagen gelten die Höchstzahlen/.test(raw.summary)) result.hints.push({ tone: "info", title: "Jährliche Höchstzahlen", text: QUOTA_TEXT });
+  result.hints = result.hints.map(h => h.title.startsWith("Stellenmeldepflicht") ? { ...h, text: `Stellenmeldepflicht ${STELLENMELDEPFLICHT_JAHR}: ${h.text.includes("Die Stelle ist dem RAV") ? h.text : "Prüfen Sie die Berufsart im aktuellen Check-Up des SECO."}`, refs: [{ label: "Art. 21a AIG" }, { label: "Art. 53a ff. AVV" }, ...(h.refs?.filter(r => r.label.includes("117a")) ?? [])] } : h);
+  return result;
+}
+
+export function evaluateCheck(input: CheckInput): PresentedResult {
+  try {
+    if (input.nationality === "UK" && input.permit === "keine" && input.mode === "entsendung") return clarificationResult("Die Anwendbarkeit des separaten Abkommens zur Dienstleistungsmobilität Schweiz–UK für Ihren Einsatzzeitraum ist nicht durch die App abgedeckt.");
+    const allowed: Record<string, string[]> = { CH: ["keine"], EU: ["keine", "C", "B_EU", "L_EU", "G_EU"], UK: ["keine", "C", "B_DRITT", "B_STUDENT"], DRITT: ["keine", "C", "B_DRITT", "B_STUDENT", "B_FL", "F", "S", "N"] };
+    if (!allowed[input.nationality]?.includes(input.permit)) return clarificationResult("Die Kombination aus Staatsangehörigkeit und bestehendem Ausweis ist nicht abgedeckt.");
+    if (input.nationality !== "CH" && validate(input).length) return clarificationResult("Die Angaben zum Einsatzzeitraum sind unvollständig oder widersprüchlich.");
+    const result = runCheck(input);
+    if (!result.headline || !result.summary || !result.path.length) return clarificationResult("Für diese Kombination der Angaben liegt kein vollständiger Prüfpfad vor.");
+    return presentResult(input, result);
+  } catch {
+    return clarificationResult("Die Angaben konnten nicht vollständig ausgewertet werden.");
+  }
+}
+
+export const INPUT_LABELS: Record<keyof CheckInput, string> = { nationality: "Staatsangehörigkeit", country: "Staat (ISO)", permit: "Bestehender Ausweis", mode: "Art des Einsatzes", residence: "Wohnsitz", sector: "Branche", startDate: "Beginn der Tätigkeit", endDate: "Ende der Tätigkeit", unbefristet: "Unbefristet", usedDays: "Bereits beanspruchte Einsatztage", senderInEuEfta: "Entsendebetrieb in EU/EFTA", euLabourMarket12m: "EU/EFTA-Arbeitsmarktzulassung seit 12 Monaten", borderZone: "Grenzzonenvoraussetzungen erfüllt", cantonChange: "Kantonswechsel", weeklyHours: "Wochenstunden", studySixMonths: "Studium seit mindestens 6 Monaten", vacancyListed: "Berufsart meldepflichtig", swissDegree: "Schweizer Hochschulabschluss", qualification: "Qualifikation", inlandSearch: "Suchbemühungen ohne geeignete Bewerbungen", wageOk: "Übliche Lohn- und Arbeitsbedingungen", today: "Bezugsdatum der Berechnung" };
+export function inputRows(input: CheckInput): string[][] {
+  const values: Record<string, string> = { CH: "Schweiz", EU: "EU/EFTA", UK: "Vereinigtes Königreich", DRITT: "Drittstaat", keine: "Kein Ausweis", schweiz: "Schweiz", ausland: "Ausland", anstellung: "Anstellung", entsendung: "Entsendung", unklar: "Weiss nicht", ja: "Ja", nein: "Nein", kader: "Führungskraft", spezialist: "Spezialist:in", andere: "Andere" };
+  return Object.entries(INPUT_LABELS).filter(([key]) => key !== "today" || input.today).map(([key, label]) => {
+    const value = input[key as keyof CheckInput];
+    return [label, typeof value === "boolean" ? value ? "Ja" : "Nein" : value === undefined || value === "" ? "Nicht angegeben" : values[String(value)] ?? String(value)];
+  });
+}

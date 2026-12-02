@@ -125,7 +125,7 @@ export interface CheckResult {
 /* Rechtsquellen                                                        */
 /* ------------------------------------------------------------------ */
 
-const FEDLEX: Record<string, string> = {
+export const FEDLEX: Record<string, string> = {
   AIG: "https://www.fedlex.admin.ch/eli/cc/2007/758/de",
   VZAE: "https://www.fedlex.admin.ch/eli/cc/2007/759/de",
   AsylG: "https://www.fedlex.admin.ch/eli/cc/1999/358/de",

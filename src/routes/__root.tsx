@@ -12,6 +12,7 @@ import { useEffect, type ReactNode } from "react";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { LegalFooter } from "@/components/LegalFooter";
 import { AuthProvider } from "@/components/AuthProvider";
 
 function NotFoundComponent() {
@@ -122,7 +123,7 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <AuthProvider><Outlet /></AuthProvider>
+      <AuthProvider><Outlet /><div className="mx-auto max-w-5xl px-4 pb-6"><LegalFooter /></div></AuthProvider>
     </QueryClientProvider>
   );
 }

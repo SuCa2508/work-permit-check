@@ -43,6 +43,7 @@ function AuthPage() {
   return <main className="min-h-screen bg-muted px-4 py-12 text-foreground">
     <div className="mx-auto max-w-md">
       <Link to="/" className="mb-8 flex items-center gap-2 text-xl font-bold"><ShieldCheck className="text-destructive" /> PermitCheck CH</Link>
+      <Button variant="outline" asChild className="mb-4"><Link to="/">Zurück · Neue Prüfung</Link></Button>
       {user ? <><h1 className="mb-5 text-2xl font-semibold">Angemeldet</h1><AccountControls /><Button asChild className="mt-6"><Link to="/checks">Zu den Einträgen</Link></Button></> : <>
         <h1 className="mb-6 text-2xl font-semibold">{mode === "signup" ? "Konto erstellen" : mode === "forgot" ? "Passwort vergessen" : "Anmelden"}</h1>
         <form onSubmit={submit} className="space-y-5">

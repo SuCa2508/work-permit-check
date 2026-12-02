@@ -3,3 +3,7 @@
 - [x] Verify policy tests, signed-out route protection and unchanged calculation engine.
 - [ ] Verify saving and reopening with a signed-in account: blocked because no registered account exists yet.
 - [ ] Assign first Admin: waiting for the user to identify a registered account.
+- [ ] Central legal sources, article links, legal date and change log.
+- [ ] Updated explanatory content without changing engine decisions.
+- [ ] Validated wizard, Swiss shortcut, uncovered-case fallback and mobile navigation.
+- [ ] Browser PDF export for new and saved checks; verify downloads and routes.

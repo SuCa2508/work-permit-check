@@ -12,9 +12,10 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteRouteImport } from './routes/_authenticated/route'
 import { Route as AuthRouteImport } from './routes/auth'
+import { Route as RechtsstandRouteImport } from './routes/rechtsstand'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as AuthenticatedChecksRouteImport } from './routes/_authenticated/checks'
-import { Route as AuthenticatedChecksIdRouteImport } from './routes/_authenticated/checks.$id'
+import { Route as AuthenticatedChecksIdRouteImport } from './routes/_authenticated/checks_.$id'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -30,6 +31,11 @@ const AuthRoute = AuthRouteImport.update({
   path: '/auth',
   getParentRoute: () => rootRouteImport,
 } as any)
+const RechtsstandRoute = RechtsstandRouteImport.update({
+  id: '/rechtsstand',
+  path: '/rechtsstand',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ResetPasswordRoute = ResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
@@ -41,23 +47,25 @@ const AuthenticatedChecksRoute = AuthenticatedChecksRouteImport.update({
   getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 const AuthenticatedChecksIdRoute = AuthenticatedChecksIdRouteImport.update({
-  id: '/$id',
-  path: '/$id',
-  getParentRoute: () => AuthenticatedChecksRoute,
+  id: '/checks_/$id',
+  path: '/checks/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/rechtsstand': typeof RechtsstandRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/checks': typeof AuthenticatedChecksRouteWithChildren
+  '/checks': typeof AuthenticatedChecksRoute
   '/checks/$id': typeof AuthenticatedChecksIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/auth': typeof AuthRoute
+  '/rechtsstand': typeof RechtsstandRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/checks': typeof AuthenticatedChecksRouteWithChildren
+  '/checks': typeof AuthenticatedChecksRoute
   '/checks/$id': typeof AuthenticatedChecksIdRoute
 }
 export interface FileRoutesById {
@@ -65,29 +73,44 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteRouteWithChildren
   '/auth': typeof AuthRoute
+  '/rechtsstand': typeof RechtsstandRoute
   '/reset-password': typeof ResetPasswordRoute
-  '/_authenticated/checks': typeof AuthenticatedChecksRouteWithChildren
-  '/_authenticated/checks/$id': typeof AuthenticatedChecksIdRoute
+  '/_authenticated/checks': typeof AuthenticatedChecksRoute
+  '/_authenticated/checks_/$id': typeof AuthenticatedChecksIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/auth' | '/reset-password' | '/checks' | '/checks/$id'
+  fullPaths:
+    | '/'
+    | '/auth'
+    | '/rechtsstand'
+    | '/reset-password'
+    | '/checks'
+    | '/checks/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/auth' | '/reset-password' | '/checks' | '/checks/$id'
+  to:
+    | '/'
+    | '/auth'
+    | '/rechtsstand'
+    | '/reset-password'
+    | '/checks'
+    | '/checks/$id'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
     | '/auth'
+    | '/rechtsstand'
     | '/reset-password'
     | '/_authenticated/checks'
-    | '/_authenticated/checks/$id'
+    | '/_authenticated/checks_/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
+  RechtsstandRoute: typeof RechtsstandRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
 }
 
@@ -114,6 +137,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/rechtsstand': {
+      id: '/rechtsstand'
+      path: '/rechtsstand'
+      fullPath: '/rechtsstand'
+      preLoaderRoute: typeof RechtsstandRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/reset-password': {
       id: '/reset-password'
       path: '/reset-password'
@@ -128,33 +158,24 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedChecksRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
-    '/_authenticated/checks/$id': {
-      id: '/_authenticated/checks/$id'
-      path: '/$id'
+    '/_authenticated/checks_/$id': {
+      id: '/_authenticated/checks_/$id'
+      path: '/checks/$id'
       fullPath: '/checks/$id'
       preLoaderRoute: typeof AuthenticatedChecksIdRouteImport
-      parentRoute: typeof AuthenticatedChecksRoute
+      parentRoute: typeof AuthenticatedRouteRoute
     }
   }
 }
 
-interface AuthenticatedChecksRouteChildren {
+interface AuthenticatedRouteRouteChildren {
+  AuthenticatedChecksRoute: typeof AuthenticatedChecksRoute
   AuthenticatedChecksIdRoute: typeof AuthenticatedChecksIdRoute
 }
 
-const AuthenticatedChecksRouteChildren: AuthenticatedChecksRouteChildren = {
-  AuthenticatedChecksIdRoute: AuthenticatedChecksIdRoute,
-}
-
-const AuthenticatedChecksRouteWithChildren =
-  AuthenticatedChecksRoute._addFileChildren(AuthenticatedChecksRouteChildren)
-
-interface AuthenticatedRouteRouteChildren {
-  AuthenticatedChecksRoute: typeof AuthenticatedChecksRouteWithChildren
-}
-
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
-  AuthenticatedChecksRoute: AuthenticatedChecksRouteWithChildren,
+  AuthenticatedChecksRoute: AuthenticatedChecksRoute,
+  AuthenticatedChecksIdRoute: AuthenticatedChecksIdRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =
@@ -164,6 +185,7 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
+  RechtsstandRoute: RechtsstandRoute,
   ResetPasswordRoute: ResetPasswordRoute,
 }
 export const routeTree = rootRouteImport

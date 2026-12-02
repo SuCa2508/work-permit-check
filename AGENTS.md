@@ -11,3 +11,8 @@
 
 - Persist saved checks as input/result/checklist snapshots in Cloud with owner-scoped RLS; Admin grants read-only cross-owner access to preserve original results.
 - Keep one root auth provider/listener; gate saved-entry routes under the integration-style client-only authenticated layout.
+
+- Keep legal-source metadata and explanatory updates in legalSources/checkFlow; only export existing source constants from the engine so decision branches stay unchanged.
+- Keep browser PDF generation dynamically loaded from the result export control; prepare the file before the download click to preserve mobile user activation.
+- Use an un-nested saved-check detail route so the list page cannot swallow detail navigation.
+- Save protocol metadata with new result snapshots and display archived snapshots without recalculation; this preserves the original legal date and findings.
