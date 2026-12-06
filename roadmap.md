@@ -7,3 +7,4 @@
 - [x] Updated explanatory content without changing engine decisions.
 - [x] Validated wizard, Swiss shortcut, uncovered-case fallback and mobile navigation.
 - [x] Browser PDF export for new and saved checks; verify downloads and routes.
+- [x] Continue final verification: all seven demos, desktop/mobile PDF downloads, complete admission notes, and signed-in save/reopen.

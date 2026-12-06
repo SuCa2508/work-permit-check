@@ -41,7 +41,13 @@ export function buildProtocol(input: CheckInput, result: PresentedResult, done: 
   table("Sachverhalt – erfasste Eingaben", inputRows(input));
   table("Ergebnis", [["Status", result.needsClarification ? "Individuelle Abklärung nötig" : ({ frei: "Keine Formalität", meldung: "Meldepflicht", bewilligung: "Bewilligungspflicht", unzulaessig: "Nicht zulässig" })[result.status]], ["Headline", result.headline], ["Bewilligungsart", result.permitLabel], ["Zeitraum", result.durationInfo], ["Zusammenfassung", result.summary], ["Rechtsgrundlagen", result.refs.map(r => r.label).join("; ")]]);
   table("Prüfpfad", result.path.map((p, i) => [`${i + 1}. ${p.question}`, `Antwort: ${p.answer}\n${p.laienText}\nFolge: ${p.consequence}\nRechtsgrundlage: ${p.refs?.map(r => r.label).join("; ") || "Keine eigene Artikelangabe"}`]));
-  if (result.ampel) table("Zulassungsvoraussetzungen", result.ampel.map(a => [a.label, `${a.tone}: ${a.text}\n${a.refs.map(r => r.label).join("; ")}`]));
+  if (result.ampel) {
+    table("Zulassungsvoraussetzungen", result.ampel.map(a => [a.label, `${a.tone}: ${a.text}\n${a.refs.map(r => r.label).join("; ")}`]));
+    table("Behördliche Entscheidung", [
+      ["Keine Erfolgsprognose", "Auf eine Bewilligung besteht kein Anspruch; die Behörde entscheidet nach Ermessen (Art. 96 AIG)."],
+      ...(result.ampelNotes ?? []).map(note => ["Zusätzlicher Hinweis", note]),
+    ]);
+  }
   table("Fristen", result.deadlines.length ? result.deadlines.map(d => [d.label, `${d.date}${d.indicative ? " (Richtwert)" : ""}\n${d.basis}`]) : [["Fristen", "Keine ausländerrechtlichen Fristen."]]);
   for (const who of ["Arbeitgeber", "Arbeitnehmer:in", "Entsendebetrieb"] as const) {
     const tasks = result.tasks.filter(t => t.who === who);
