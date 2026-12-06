@@ -2,7 +2,7 @@
 - [x] Save and reopen personal checks; enforce owner/Admin read access.
 - [x] Verify policy tests, signed-out route protection and unchanged calculation engine.
 - [x] Verify saving and reopening with a signed-in test account.
-- [ ] Assign first Admin: waiting for the user to identify a registered account.
+- [ ] Assign first Admin: waiting for registration of suad.cabdulle@gmail.com; no matching account exists yet.
 - [x] Central legal sources, article links, legal date and change log.
 - [x] Updated explanatory content without changing engine decisions.
 - [x] Validated wizard, Swiss shortcut, uncovered-case fallback and mobile navigation.
