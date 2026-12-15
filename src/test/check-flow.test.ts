@@ -110,3 +110,28 @@ describe("Scoped permit and tax corrections", () => {
     }
   });
 });
+describe("Personalverleih", () => {
+  const base: CheckInput = { ...runCheckBase() };
+  function runCheckBase(): CheckInput {
+    return { nationality: "EU", country: "PT", permit: "keine", mode: "anstellung", residence: "schweiz", sector: "andere", startDate: "2027-03-01", endDate: "", unbefristet: true, usedDays: 0, senderInEuEfta: false, euLabourMarket12m: false, borderZone: false, cantonChange: false, weeklyHours: 10, studySixMonths: true, vacancyListed: "unklar" };
+  }
+  it("rejects staffing by a foreign agency", () => {
+    const result = evaluateCheck({ ...base, staffing: "verleih_ausland" });
+    expect(result.status).toBe("unzulaessig");
+    expect(result.refs).toContainEqual({ label: "Art. 12 Abs. 2 AVG" });
+  });
+  it("needs individual clarification for third-country nationals via a Swiss agency", () => {
+    const result = evaluateCheck({ ...base, nationality: "DRITT", country: "", qualification: "spezialist", staffing: "verleih_ch" });
+    expect(result.needsClarification).toBe(true);
+  });
+  it("keeps the EU result and adds the agency hint", () => {
+    const plain = evaluateCheck(base);
+    const result = evaluateCheck({ ...base, staffing: "verleih_ch" });
+    expect(result.status).toBe(plain.status);
+    expect(result.headline).toBe(plain.headline);
+    expect(result.hints.some(h => h.title === "Personalverleih")).toBe(true);
+  });
+  it("is unchanged without staffing", () => {
+    expect(evaluateCheck({ ...base, staffing: "nein" })).toEqual(evaluateCheck(base));
+  });
+});

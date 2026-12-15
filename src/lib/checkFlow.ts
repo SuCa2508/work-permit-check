@@ -1,8 +1,9 @@
 import { runCheck, validate, type CheckInput as EngineInput, type CheckResult } from "./permitEngine";
-import { CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT, DRITT_B_VALIDITY_TEXT, ANSTELLUNG_MELDUNG_SANCTIONS, CROSS_BORDER_TAX_TEXT, CROSS_BORDER_TAX_OTHER } from "./legalSources";
+import { STAFFING_FOREIGN_TEXT, STAFFING_DRITT_REASON, STAFFING_EU_HINT, CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT, DRITT_B_VALIDITY_TEXT, ANSTELLUNG_MELDUNG_SANCTIONS, CROSS_BORDER_TAX_TEXT, CROSS_BORDER_TAX_OTHER } from "./legalSources";
 
 export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string };
-export type CheckInput = EngineInput & { residenceCountry?: string };
+export type Staffing = "nein" | "verleih_ch" | "verleih_ausland";
+export type CheckInput = EngineInput & { residenceCountry?: string; staffing?: Staffing };
 export type FieldErrors = Partial<Record<keyof CheckInput, string>>;
 
 export function fieldErrors(input: CheckInput, today = new Date()): FieldErrors {
@@ -36,6 +37,10 @@ export function clarificationResult(reason: string): PresentedResult {
   return { status: "bewilligung", needsClarification: true, legalAsOf: LEGAL_AS_OF, headline: "Individuelle Abklärung nötig", permitLabel: "Keine automatische Einstufung möglich", summary: `${reason} Bitte kontaktieren Sie das kantonale Migrationsamt, bevor die Tätigkeit beginnt.`, kurzGesagt: "Kurz gesagt: Dieser Fall muss individuell mit dem kantonalen Migrationsamt geklärt werden.", durationInfo: "", refs: [], path: [{ question: "Abdeckung der Prüfung", answer: "Nicht vollständig abgedeckt", consequence: reason, laienText: "Die App kann diesen Teil des Falls nicht zuverlässig beurteilen." }], deadlines: [], hints: [], sanctions: "", sanctionRefs: [], tasks: [{ id: "clarify", who: "Arbeitgeber", text: "Sachverhalt und Ausweis dem kantonalen Migrationsamt zur individuellen Abklärung vorlegen." }] };
 }
 
+export function staffingForeignResult(): PresentedResult {
+  return { status: "unzulaessig", legalAsOf: LEGAL_AS_OF, headline: "Personalverleih aus dem Ausland nicht zulässig", permitLabel: "Keine Bewilligung möglich", summary: STAFFING_FOREIGN_TEXT, kurzGesagt: "Kurz gesagt: So wie geplant darf die Person in der Schweiz nicht arbeiten.", durationInfo: "", refs: [{ label: "Art. 12 Abs. 2 AVG" }, { label: "Art. 91 Abs. 1 AIG" }], path: [{ question: "Personalverleih", answer: "Verleiher mit Sitz im Ausland", consequence: "Verleih ins Inland nur durch Verleiher mit Sitz in der Schweiz.", laienText: "Eine ausländische Personalvermittlungsfirma darf keine Arbeitskräfte an Betriebe in der Schweiz ausleihen.", refs: [{ label: "Art. 12 Abs. 2 AVG" }] }], deadlines: [], hints: [], sanctions: "Verstösse gegen die Vorschriften zum Personalverleih werden mit Busse bestraft.", sanctionRefs: [{ label: "Art. 39 AVG" }], tasks: [{ id: "staffing-ch", who: "Arbeitgeber", text: "Einsatz über einen Verleiher mit Sitz und Betriebsbewilligung in der Schweiz abwickeln oder die Person direkt anstellen." }] };
+}
+
 // Presentation only: decisions, exceptions, deadlines and tasks remain the engine's output.
 export function presentResult(input: CheckInput, raw: CheckResult): PresentedResult {
   const result: PresentedResult = { ...raw, legalAsOf: LEGAL_AS_OF };
@@ -63,8 +68,8 @@ export function presentResult(input: CheckInput, raw: CheckResult): PresentedRes
     result.sanctions = ANSTELLUNG_MELDUNG_SANCTIONS;
     result.sanctionRefs = [{ label: "Art. 32a VFP" }, { label: "Art. 120 AIG" }];
   }
-  if (input.residence === "ausland" && input.mode === "anstellung" && input.country !== "DE") {
-    const residenceCountry = input.residenceCountry ?? input.country;
+  const residenceCountry = input.residenceCountry || input.country;
+  if (input.residence === "ausland" && input.mode === "anstellung" && residenceCountry !== "DE") {
     result.hints = result.hints.map(h => h.title === "Quellensteuer" && residenceCountry !== "DE" ? { ...h, text: CROSS_BORDER_TAX_TEXT[residenceCountry] ?? CROSS_BORDER_TAX_OTHER } : h);
   }
   return result;
@@ -76,18 +81,23 @@ export function evaluateCheck(input: CheckInput): PresentedResult {
     const allowed: Record<string, string[]> = { CH: ["keine"], EU: ["keine", "C", "B_EU", "L_EU", "G_EU"], UK: ["keine", "C", "B_DRITT", "B_STUDENT"], DRITT: ["keine", "C", "B_DRITT", "B_STUDENT", "B_FL", "F", "S", "N"] };
     if (!allowed[input.nationality]?.includes(input.permit)) return clarificationResult("Die Kombination aus Staatsangehörigkeit und bestehendem Ausweis ist nicht abgedeckt.");
     if (input.nationality !== "CH" && validate(input).length) return clarificationResult("Die Angaben zum Einsatzzeitraum sind unvollständig oder widersprüchlich.");
+    const staffing = input.nationality !== "CH" && input.mode === "anstellung" ? input.staffing ?? "nein" : "nein";
+    if (staffing === "verleih_ausland") return staffingForeignResult();
+    if (staffing === "verleih_ch" && (input.nationality === "DRITT" || input.nationality === "UK") && input.permit !== "C") return clarificationResult(STAFFING_DRITT_REASON);
     const result = runCheck(input);
     if (!result.headline || !result.summary || !result.path.length) return clarificationResult("Für diese Kombination der Angaben liegt kein vollständiger Prüfpfad vor.");
-    return presentResult(input, result);
+    const presented = presentResult(input, result);
+    if (staffing === "verleih_ch") presented.hints = [...presented.hints, { tone: "info", title: "Personalverleih", text: STAFFING_EU_HINT, refs: [{ label: "Art. 12 AVG" }] }];
+    return presented;
   } catch {
     return clarificationResult("Die Angaben konnten nicht vollständig ausgewertet werden.");
   }
 }
 
-export const INPUT_LABELS: Record<keyof CheckInput, string> = { nationality: "Staatsangehörigkeit", country: "Staat (ISO)", residenceCountry: "Wohnsitzstaat (ISO)", permit: "Bestehender Ausweis", mode: "Art des Einsatzes", residence: "Wohnsitz", sector: "Branche", startDate: "Beginn der Tätigkeit", endDate: "Ende der Tätigkeit", unbefristet: "Unbefristet", usedDays: "Bereits beanspruchte Einsatztage", senderInEuEfta: "Entsendebetrieb in EU/EFTA", euLabourMarket12m: "EU/EFTA-Arbeitsmarktzulassung seit 12 Monaten", borderZone: "Grenzzonenvoraussetzungen erfüllt", cantonChange: "Kantonswechsel", weeklyHours: "Wochenstunden", studySixMonths: "Studium seit mindestens 6 Monaten", vacancyListed: "Berufsart meldepflichtig", swissDegree: "Schweizer Hochschulabschluss", qualification: "Qualifikation", inlandSearch: "Suchbemühungen ohne geeignete Bewerbungen", wageOk: "Übliche Lohn- und Arbeitsbedingungen", today: "Bezugsdatum der Berechnung" };
+export const INPUT_LABELS: Record<keyof CheckInput, string> = { nationality: "Staatsangehörigkeit", country: "Staat (ISO)", residenceCountry: "Wohnsitzstaat (ISO)", staffing: "Personalverleih", permit: "Bestehender Ausweis", mode: "Art des Einsatzes", residence: "Wohnsitz", sector: "Branche", startDate: "Beginn der Tätigkeit", endDate: "Ende der Tätigkeit", unbefristet: "Unbefristet", usedDays: "Bereits beanspruchte Einsatztage", senderInEuEfta: "Entsendebetrieb in EU/EFTA", euLabourMarket12m: "EU/EFTA-Arbeitsmarktzulassung seit 12 Monaten", borderZone: "Grenzzonenvoraussetzungen erfüllt", cantonChange: "Kantonswechsel", weeklyHours: "Wochenstunden", studySixMonths: "Studium seit mindestens 6 Monaten", vacancyListed: "Berufsart meldepflichtig", swissDegree: "Schweizer Hochschulabschluss", qualification: "Qualifikation", inlandSearch: "Suchbemühungen ohne geeignete Bewerbungen", wageOk: "Übliche Lohn- und Arbeitsbedingungen", today: "Bezugsdatum der Berechnung" };
 export function inputRows(input: CheckInput): string[][] {
-  const values: Record<string, string> = { CH: "Schweiz", EU: "EU/EFTA", UK: "Vereinigtes Königreich", DRITT: "Drittstaat", keine: "Kein Ausweis", schweiz: "Schweiz", ausland: "Ausland", anstellung: "Anstellung", entsendung: "Entsendung", unklar: "Weiss nicht", ja: "Ja", nein: "Nein", kader: "Führungskraft", spezialist: "Spezialist:in", andere: "Andere" };
-  return Object.entries(INPUT_LABELS).filter(([key]) => (key !== "today" || input.today) && (key !== "residenceCountry" || input.residenceCountry !== undefined)).map(([key, label]) => {
+  const values: Record<string, string> = { CH: "Schweiz", EU: "EU/EFTA", UK: "Vereinigtes Königreich", DRITT: "Drittstaat", keine: "Kein Ausweis", schweiz: "Schweiz", ausland: "Ausland", anstellung: "Anstellung", entsendung: "Entsendung", unklar: "Weiss nicht", ja: "Ja", nein: "Nein", kader: "Führungskraft", verleih_ch: "Ja, Verleiher mit Sitz in der Schweiz", verleih_ausland: "Ja, Verleiher mit Sitz im Ausland", spezialist: "Spezialist:in", andere: "Andere" };
+  return Object.entries(INPUT_LABELS).filter(([key]) => (key !== "today" || input.today) && (key !== "residenceCountry" || input.residenceCountry !== undefined) && (key !== "staffing" || input.staffing !== undefined)).map(([key, label]) => {
     const value = input[key as keyof CheckInput];
     return [label, typeof value === "boolean" ? value ? "Ja" : "Nein" : value === undefined || value === "" ? "Nicht angegeben" : values[String(value)] ?? String(value)];
   });

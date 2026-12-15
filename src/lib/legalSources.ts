@@ -43,6 +43,9 @@ export const CROSS_BORDER_TAX_TEXT: Record<string, string> = {
   FR: "Je nach Arbeitskanton gilt das Grenzgängerabkommen von 1983 (Besteuerung in Frankreich) oder die Quellensteuer in der Schweiz. Im Kanton Zürich wird die Quellensteuer erhoben.",
   IT: "Es gilt das Grenzgängerabkommen Schweiz–Italien; die Regeln unterscheiden zwischen neuen und bisherigen Grenzgänger:innen. Kantonale Steuerverwaltung prüfen.",
 };
+export const STAFFING_FOREIGN_TEXT = "Der Personalverleih aus dem Ausland in die Schweiz ist nicht erlaubt. Verleiher brauchen einen Sitz und eine Betriebsbewilligung in der Schweiz.";
+export const STAFFING_DRITT_REASON = "Der Einsatz von Drittstaatsangehörigen über einen Personalverleiher ist nur eingeschränkt möglich und hängt vom Einzelfall ab.";
+export const STAFFING_EU_HINT = "Der Verleiher braucht eine Betriebsbewilligung (Art. 12 AVG). Er ist Arbeitgeber und übernimmt die Meldung bzw. das Bewilligungsgesuch.";
 export const CROSS_BORDER_TAX_OTHER = "Quellensteuer nach Art. 91 DBG; Regeln des Doppelbesteuerungsabkommens prüfen.";
 export const CHANGELOG = [
   { date: "02.12.2026", change: "Quellenführung und Rechtsstand eingeführt", rule: "Alle Rechtsquellen und Prüfprotokolle" },
@@ -53,4 +56,10 @@ export const CHANGELOG = [
   { date: "15.12.2026", change: "Kurz gesagt für EU/EFTA-Ausweise B, L und G neu gefasst", rule: "Ergebnis EU/EFTA-Anstellung (Ausweis B/L/G EU/EFTA)" },
   { date: "15.12.2026", change: "Schutzstatus S: Datum auf 1. Dezember 2025 und Entscheid des Bundesrats zur Aufhebung", rule: "Erwerbstätigkeit mit Schutzstatus S" },
   { date: "15.12.2026", change: "Erklärung «Was heisst das?» für Anstellungen von Drittstaatsangehörigen präzisiert", rule: "Drittstaat / Stellenantritt" },
+  { date: "15.12.2026", change: "Ausweis B Drittstaat: Gültigkeit befristet, Verlängerung möglich", rule: "Art. 33 Abs. 3 AIG" },
+  { date: "15.12.2026", change: "Sanktionen im Meldeverfahren von Entsendung getrennt", rule: "Art. 32a VFP; Art. 120 AIG; Art. 9 EntsG" },
+  { date: "15.12.2026", change: "Quellensteuer bei Grenzgänger:innen nach Wohnsitzstaat", rule: "Art. 83 und 91 DBG" },
+  { date: "15.12.2026", change: "Ergebnis «Individuelle Abklärung nötig» und Plausibilitätsprüfung der Daten", rule: "Alle Fälle" },
+  { date: "15.12.2026", change: "Personalverleih: Verleih aus dem Ausland nicht zulässig, Drittstaat zur Abklärung", rule: "Art. 12 AVG" },
+  { date: "15.12.2026", change: "Rechtsgrundlagen im Prüfpfad direkt sichtbar", rule: "Alle Ergebnisse" }
 ];

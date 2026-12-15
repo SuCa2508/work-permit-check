@@ -55,6 +55,7 @@ const EMPTY: CheckInput = {
   mode: "anstellung",
   residence: "schweiz",
   residenceCountry: "",
+  staffing: "nein",
   sector: "andere",
   startDate: isoIn(30),
   endDate: "",
@@ -411,6 +412,19 @@ export default function Index() {
                 />
               </Field>
             )}
+            {!isPosting && input.nationality !== "CH" && (
+              <Field label="Erfolgt der Einsatz über einen Personalverleiher?" hint="Temporärarbeit über eine Verleihfirma (Art. 12 AVG).">
+                <Choice
+                  value={input.staffing ?? "nein"}
+                  onChange={(v) => set("staffing", v)}
+                  options={[
+                    ["nein", "Nein", "Direkte Anstellung beim Arbeitgeber"],
+                    ["verleih_ch", "Ja, Verleiher in der Schweiz", "Verleihfirma mit Sitz in der Schweiz"],
+                    ["verleih_ausland", "Ja, Verleiher im Ausland", "Verleihfirma mit Sitz im Ausland"],
+                  ]}
+                />
+              </Field>
+            )}
             {!isPosting && (
               <Field label="Wohnsitz während der Tätigkeit">
                 <Choice
@@ -709,11 +723,11 @@ export function ResultView({
                 <p className="text-sm font-medium text-foreground"><LegalText text={p.answer} /></p>
                 <p className="mt-2 text-xs font-semibold text-foreground">Was heisst das?</p>
                 <p className="text-sm text-foreground"><LegalText text={p.laienText} /></p>
-                <details className="group mt-1.5">
-                  <summary className="cursor-pointer text-xs font-medium text-primary hover:underline">Rechtsgrundlage anzeigen</summary>
-                  <p className="mt-1 text-sm text-muted-foreground">→ <LegalText text={p.consequence} /></p>
+                <div className="mt-1.5">
+                  <p className="text-xs font-semibold text-foreground">Rechtsgrundlage</p>
+                  <p className="text-sm text-muted-foreground">→ <LegalText text={p.consequence} /></p>
                   <Refs refs={p.refs} />
-                </details>
+                </div>
               </li>
             ))}
           </ol>
