@@ -59,3 +59,54 @@ describe("Corrected wording", () => {
     expect(d.path.find(p => p.question === "Art der Tätigkeit")?.laienText).toBe("Wer nicht aus der EU/EFTA kommt, braucht für eine Anstellung in der Schweiz eine Bewilligung der Behörde, auch für kurze Einsätze.");
   });
 });
+describe("Scoped permit and tax corrections", () => {
+  it.each(["DRITT", "UK"] as const)("shows the one-year B validity for %s without changing employment dates or decisions", nationality => {
+    for (const permit of ["keine", "B_DRITT"] as const) {
+      const i = { ...input, nationality, permit };
+      const raw = runCheck(i);
+      const result = evaluateCheck(i);
+      expect(result.summary).toContain("Befristet, in der Regel zunächst für ein Jahr; Verlängerung möglich (Art. 33 Abs. 3 AIG)");
+      expect(result.refs).toContainEqual({ label: "Art. 33 Abs. 3 AIG" });
+      expect(result.durationInfo).toBe(`Einsatzzeitraum: ${raw.durationInfo}`);
+      for (const key of ["status", "permitLabel", "tasks", "deadlines"] as const) expect(result[key]).toEqual(raw[key]);
+    }
+  });
+  it("keeps L validity and the UK approval sentence unchanged", () => {
+    const i = { ...input, nationality: "UK" as const, unbefristet: false, endDate: "2027-06-30" };
+    const result = evaluateCheck(i);
+    expect(result.summary).not.toContain("Gültigkeit des Ausweises B");
+    expect(result.durationInfo).toBe(runCheck(i).durationInfo);
+    expect(result.kurzGesagt).toBe("Kurz gesagt: Die Person darf erst arbeiten, wenn die Behörde es erlaubt hat – das Gesuch muss rechtzeitig vorher gestellt werden.");
+  });
+  it("uses employment-reporting sanctions without posting sanctions", () => {
+    const result = evaluateCheck({ ...input, unbefristet: false, endDate: "2027-03-01" });
+    expect(result.headline).toBe("Meldepflicht (Meldeverfahren)");
+    expect(result.sanctions).toBe("Wer die Meldepflicht verletzt, wird mit Busse bestraft.");
+    expect(result.sanctionRefs).toEqual([{ label: "Art. 32a VFP" }, { label: "Art. 120 AIG" }]);
+  });
+  it("preserves the posting sanctions and Art. 9 EntsG", () => {
+    const i = { ...input, mode: "entsendung" as const, sector: "bau" as const, unbefristet: false, endDate: "2027-02-20" };
+    const raw = runCheck(i);
+    const result = evaluateCheck(i);
+    expect(result.status).toBe("meldung");
+    expect(result.sanctions).toBe(raw.sanctions);
+    expect(result.sanctionRefs).toEqual(raw.sanctionRefs);
+    expect(result.sanctionRefs).toContainEqual({ label: "Art. 9 EntsG" });
+  });
+  it.each([
+    ["FR", "Je nach Arbeitskanton gilt das Grenzgängerabkommen von 1983 (Besteuerung in Frankreich) oder die Quellensteuer in der Schweiz. Im Kanton Zürich wird die Quellensteuer erhoben."],
+    ["IT", "Es gilt das Grenzgängerabkommen Schweiz–Italien; die Regeln unterscheiden zwischen neuen und bisherigen Grenzgänger:innen. Kantonale Steuerverwaltung prüfen."],
+    ["AT", "Quellensteuer nach Art. 91 DBG; Regeln des Doppelbesteuerungsabkommens prüfen."],
+  ])("selects the residence-country tax wording for %s", (country, text) => {
+    const result = evaluateCheck({ ...input, country, residence: "ausland" });
+    expect(result.hints.find(h => h.title === "Quellensteuer")?.text).toBe(text);
+  });
+  it("preserves the German and Swiss-residence tax wording", () => {
+    for (const residence of ["ausland", "schweiz"] as const) {
+      const i = { ...input, residence };
+      const result = evaluateCheck(i);
+      expect(result.hints.find(h => h.title === "Quellensteuer")).toEqual(runCheck(i).hints.find(h => h.title === "Quellensteuer"));
+      if (residence === "ausland") expect(result.hints.find(h => h.title === "Quellensteuer")?.text).toContain("4,5 % mit Ansässigkeitsbescheinigung");
+    }
+  });
+});

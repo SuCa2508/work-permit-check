@@ -1,7 +1,8 @@
-import { runCheck, validate, type CheckInput, type CheckResult } from "./permitEngine";
-import { CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT } from "./legalSources";
+import { runCheck, validate, type CheckInput as EngineInput, type CheckResult } from "./permitEngine";
+import { CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT, DRITT_B_VALIDITY_TEXT, ANSTELLUNG_MELDUNG_SANCTIONS, CROSS_BORDER_TAX_TEXT, CROSS_BORDER_TAX_OTHER } from "./legalSources";
 
 export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string };
+export type CheckInput = EngineInput & { residenceCountry?: string };
 export type FieldErrors = Partial<Record<keyof CheckInput, string>>;
 
 export function fieldErrors(input: CheckInput, today = new Date()): FieldErrors {
@@ -52,6 +53,20 @@ export function presentResult(input: CheckInput, raw: CheckResult): PresentedRes
   result.hints = result.hints.map(h => h.title === "Vereinigtes Königreich" ? { ...h, text: h.text.replace("Für neu Zuziehende gelten separate Höchstzahlen.", QUOTA_TEXT) } : h);
   if (raw.ampel) result.ampel = raw.ampel.map(a => a.label.includes("Höchstzahlen") ? { ...a, text: /nicht an die Höchstzahlen|Höchstzahlen gelten nicht/.test(raw.summary) ? "Das gesamtwirtschaftliche Interesse wird von der Behörde beurteilt. Für diesen Fall gilt die im Ergebnis beschriebene Ausnahme von den Höchstzahlen." : `Das gesamtwirtschaftliche Interesse wird von der Behörde beurteilt. ${QUOTA_TEXT}` } : a);
   result.hints = result.hints.map(h => h.title.startsWith("Stellenmeldepflicht") ? { ...h, text: `Stellenmeldepflicht ${STELLENMELDEPFLICHT_JAHR}: ${h.text.includes("Die Stelle ist dem RAV") ? h.text : "Prüfen Sie die Berufsart im aktuellen Check-Up des SECO."}`, refs: [{ label: "Art. 21a AIG" }, { label: "Art. 53a ff. AVV" }, ...(h.refs?.filter(r => r.label.includes("117a")) ?? [])] } : h);
+  if ((input.nationality === "DRITT" || input.nationality === "UK") && (/^Ausweis B \(/.test(raw.permitLabel) || input.permit === "B_DRITT")) {
+    // The employment period is not the validity of the residence permit.
+    result.durationInfo = `Einsatzzeitraum: ${raw.durationInfo}`;
+    result.summary += ` Gültigkeit des Ausweises B: ${DRITT_B_VALIDITY_TEXT}.`;
+    result.refs = [...result.refs, { label: "Art. 33 Abs. 3 AIG" }];
+  }
+  if (input.mode === "anstellung" && raw.status === "meldung" && raw.headline === "Meldepflicht (Meldeverfahren)") {
+    result.sanctions = ANSTELLUNG_MELDUNG_SANCTIONS;
+    result.sanctionRefs = [{ label: "Art. 32a VFP" }, { label: "Art. 120 AIG" }];
+  }
+  if (input.residence === "ausland" && input.mode === "anstellung" && input.country !== "DE") {
+    const residenceCountry = input.residenceCountry ?? input.country;
+    result.hints = result.hints.map(h => h.title === "Quellensteuer" && residenceCountry !== "DE" ? { ...h, text: CROSS_BORDER_TAX_TEXT[residenceCountry] ?? CROSS_BORDER_TAX_OTHER } : h);
+  }
   return result;
 }
 
@@ -69,10 +84,10 @@ export function evaluateCheck(input: CheckInput): PresentedResult {
   }
 }
 
-export const INPUT_LABELS: Record<keyof CheckInput, string> = { nationality: "Staatsangehörigkeit", country: "Staat (ISO)", permit: "Bestehender Ausweis", mode: "Art des Einsatzes", residence: "Wohnsitz", sector: "Branche", startDate: "Beginn der Tätigkeit", endDate: "Ende der Tätigkeit", unbefristet: "Unbefristet", usedDays: "Bereits beanspruchte Einsatztage", senderInEuEfta: "Entsendebetrieb in EU/EFTA", euLabourMarket12m: "EU/EFTA-Arbeitsmarktzulassung seit 12 Monaten", borderZone: "Grenzzonenvoraussetzungen erfüllt", cantonChange: "Kantonswechsel", weeklyHours: "Wochenstunden", studySixMonths: "Studium seit mindestens 6 Monaten", vacancyListed: "Berufsart meldepflichtig", swissDegree: "Schweizer Hochschulabschluss", qualification: "Qualifikation", inlandSearch: "Suchbemühungen ohne geeignete Bewerbungen", wageOk: "Übliche Lohn- und Arbeitsbedingungen", today: "Bezugsdatum der Berechnung" };
+export const INPUT_LABELS: Record<keyof CheckInput, string> = { nationality: "Staatsangehörigkeit", country: "Staat (ISO)", residenceCountry: "Wohnsitzstaat (ISO)", permit: "Bestehender Ausweis", mode: "Art des Einsatzes", residence: "Wohnsitz", sector: "Branche", startDate: "Beginn der Tätigkeit", endDate: "Ende der Tätigkeit", unbefristet: "Unbefristet", usedDays: "Bereits beanspruchte Einsatztage", senderInEuEfta: "Entsendebetrieb in EU/EFTA", euLabourMarket12m: "EU/EFTA-Arbeitsmarktzulassung seit 12 Monaten", borderZone: "Grenzzonenvoraussetzungen erfüllt", cantonChange: "Kantonswechsel", weeklyHours: "Wochenstunden", studySixMonths: "Studium seit mindestens 6 Monaten", vacancyListed: "Berufsart meldepflichtig", swissDegree: "Schweizer Hochschulabschluss", qualification: "Qualifikation", inlandSearch: "Suchbemühungen ohne geeignete Bewerbungen", wageOk: "Übliche Lohn- und Arbeitsbedingungen", today: "Bezugsdatum der Berechnung" };
 export function inputRows(input: CheckInput): string[][] {
   const values: Record<string, string> = { CH: "Schweiz", EU: "EU/EFTA", UK: "Vereinigtes Königreich", DRITT: "Drittstaat", keine: "Kein Ausweis", schweiz: "Schweiz", ausland: "Ausland", anstellung: "Anstellung", entsendung: "Entsendung", unklar: "Weiss nicht", ja: "Ja", nein: "Nein", kader: "Führungskraft", spezialist: "Spezialist:in", andere: "Andere" };
-  return Object.entries(INPUT_LABELS).filter(([key]) => key !== "today" || input.today).map(([key, label]) => {
+  return Object.entries(INPUT_LABELS).filter(([key]) => (key !== "today" || input.today) && (key !== "residenceCountry" || input.residenceCountry !== undefined)).map(([key, label]) => {
     const value = input[key as keyof CheckInput];
     return [label, typeof value === "boolean" ? value ? "Ja" : "Nein" : value === undefined || value === "" ? "Nicht angegeben" : values[String(value)] ?? String(value)];
   });

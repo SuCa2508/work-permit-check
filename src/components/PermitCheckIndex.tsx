@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { LegalText } from "@/components/LegalText";
 import { ProtocolExport } from "@/components/ProtocolExport";
-import { evaluateCheck, stepErrors, type PresentedResult } from "@/lib/checkFlow";
+import { evaluateCheck, stepErrors, type PresentedResult, type CheckInput } from "@/lib/checkFlow";
 import { articleUrl, LEGAL_SOURCES, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR } from "@/lib/legalSources";
 import type { ProtocolMetadata } from "@/lib/protocolPdf";
 import { AccountControls } from "@/components/AccountControls";
@@ -28,7 +28,6 @@ import {
   XCircle,
 } from "lucide-react";
 import {
-  CheckInput,
   CheckResult,
   LegalRef,
   Nationality,
@@ -55,6 +54,7 @@ const EMPTY: CheckInput = {
   permit: "keine",
   mode: "anstellung",
   residence: "schweiz",
+  residenceCountry: "",
   sector: "andere",
   startDate: isoIn(30),
   endDate: "",
@@ -232,7 +232,7 @@ export default function Index() {
   const showAmpelQuestions = !!preview?.ampel && preview.status === "bewilligung";
 
   const loadCase = (c: (typeof CASES)[number]) => {
-    setInput({ ...EMPTY, ...c.input });
+    setInput({ ...EMPTY, ...c.input, residenceCountry: c.input.residence === "ausland" ? c.input.country ?? "" : "" });
     setDone({});
     setCasesOpen(false);
     setCaseTitle(c.title);
@@ -421,6 +421,17 @@ export default function Index() {
                     ["ausland", "Im Ausland", "Grenzgänger:in, wöchentliche Rückkehr"],
                   ]}
                 />
+              </Field>
+            )}
+            {!isPosting && input.residence === "ausland" && (
+              <Field label="Wohnsitzstaat" hint="Für den Quellensteuerhinweis; unabhängig von der Staatsangehörigkeit.">
+                <select aria-label="Wohnsitzstaat" className={inputCls} value={input.residenceCountry ?? ""} onChange={(e) => set("residenceCountry", e.target.value)}>
+                  <option value="">Übriger Staat / nicht angegeben</option>
+                  <option value="DE">Deutschland</option>
+                  <option value="FR">Frankreich</option>
+                  <option value="IT">Italien</option>
+                  <option value="OTHER">Übriger Staat</option>
+                </select>
               </Field>
             )}
             <div className="grid gap-4 sm:grid-cols-2">

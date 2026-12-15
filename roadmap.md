@@ -9,3 +9,4 @@
 - [x] Browser PDF export for new and saved checks; verify downloads and routes.
 - [x] Continue final verification: all seven demos, desktop/mobile PDF downloads, complete admission notes, and signed-in save/reopen.
 - [x] Corrected wording: EU/EFTA claim sentence without the "Kurz gesagt:" prefix, Status S date and Federal Council note, third-country employment explanation, change log entries.
+- [ ] Verify requested B validity, employment-reporting sanctions and residence-country tax wording; preserve all seven demos and engine decisions.

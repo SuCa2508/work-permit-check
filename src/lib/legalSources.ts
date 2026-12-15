@@ -37,6 +37,13 @@ export const QUOTA_TEXT = "Die Bewilligung wird an die Höchstzahlen nach Anhang
 export const STATUS_S_FUTURE = "Der Bundesrat hat entschieden, den Schutzstatus S nicht vor dem 4. März 2028 aufzuheben. Aktuellen Stand beim SEM prüfen.";
 export const EU_PERMIT_KURZ_TEXT = "Die Person hat Anspruch auf den Ausweis. Sie muss angemeldet werden, darf die Stelle aber nach der Anmeldung antreten.";
 export const DRITT_ANSTELLUNG_LAIEN_TEXT = "Wer nicht aus der EU/EFTA kommt, braucht für eine Anstellung in der Schweiz eine Bewilligung der Behörde, auch für kurze Einsätze.";
+export const DRITT_B_VALIDITY_TEXT = "Befristet, in der Regel zunächst für ein Jahr; Verlängerung möglich (Art. 33 Abs. 3 AIG)";
+export const ANSTELLUNG_MELDUNG_SANCTIONS = "Wer die Meldepflicht verletzt, wird mit Busse bestraft.";
+export const CROSS_BORDER_TAX_TEXT: Record<string, string> = {
+  FR: "Je nach Arbeitskanton gilt das Grenzgängerabkommen von 1983 (Besteuerung in Frankreich) oder die Quellensteuer in der Schweiz. Im Kanton Zürich wird die Quellensteuer erhoben.",
+  IT: "Es gilt das Grenzgängerabkommen Schweiz–Italien; die Regeln unterscheiden zwischen neuen und bisherigen Grenzgänger:innen. Kantonale Steuerverwaltung prüfen.",
+};
+export const CROSS_BORDER_TAX_OTHER = "Quellensteuer nach Art. 91 DBG; Regeln des Doppelbesteuerungsabkommens prüfen.";
 export const CHANGELOG = [
   { date: "02.12.2026", change: "Quellenführung und Rechtsstand eingeführt", rule: "Alle Rechtsquellen und Prüfprotokolle" },
   { date: "02.12.2026", change: "Volle Personenfreizügigkeit für Kroatien erläutert", rule: "Kroatien / EU-EFTA" },
