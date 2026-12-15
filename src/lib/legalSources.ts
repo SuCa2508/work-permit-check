@@ -46,6 +46,12 @@ export const CROSS_BORDER_TAX_TEXT: Record<string, string> = {
 export const STAFFING_FOREIGN_TEXT = "Der Personalverleih aus dem Ausland in die Schweiz ist nicht erlaubt. Verleiher brauchen einen Sitz und eine Betriebsbewilligung in der Schweiz.";
 export const STAFFING_DRITT_REASON = "Der Einsatz von Drittstaatsangehörigen über einen Personalverleiher ist nur eingeschränkt möglich und hängt vom Einzelfall ab.";
 export const STAFFING_EU_HINT = "Der Verleiher braucht eine Betriebsbewilligung (Art. 12 AVG). Er ist Arbeitgeber und übernimmt die Meldung bzw. das Bewilligungsgesuch.";
+export const SECTOR_HINTS: Record<string, { title: string; text: string; refs: { label: string }[] }> = {
+  pflege: { title: "Reglementierter Beruf", text: "Gesundheitsberufe sind reglementiert. Ausländische Diplome müssen anerkannt sein, in der Pflege durch das Schweizerische Rote Kreuz (SRK), bei universitären Medizinalberufen durch die MEBEKO. Kurze Einsätze von EU/EFTA-Dienstleistungserbringenden sind vorgängig zu melden (BGMD).", refs: [] },
+  bildung: { title: "Reglementierter Beruf", text: "Lehrberufe sind reglementiert. Ausländische Lehrdiplome müssen in der Regel von der EDK anerkannt sein.", refs: [] },
+  landwirtschaft: { title: "Landwirtschaft", text: "Für Arbeitskräfte in der Landwirtschaft gelten kantonale Normalarbeitsverträge mit Mindestlöhnen und Arbeitszeiten. Diese sind bei Lohn- und Arbeitsbedingungen zu berücksichtigen (Art. 22 AIG).", refs: [{ label: "Art. 22 AIG" }] },
+  personalverleih: { title: "Personalverleih", text: "Verleiher brauchen eine Betriebsbewilligung und müssen den GAV Personalverleih einhalten (Art. 12 und 20 AVG).", refs: [{ label: "Art. 12 AVG" }, { label: "Art. 20 AVG" }] },
+};
 export const CROSS_BORDER_TAX_OTHER = "Quellensteuer nach Art. 91 DBG; Regeln des Doppelbesteuerungsabkommens prüfen.";
 export const CHANGELOG = [
   { date: "02.12.2026", change: "Quellenführung und Rechtsstand eingeführt", rule: "Alle Rechtsquellen und Prüfprotokolle" },

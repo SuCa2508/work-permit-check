@@ -354,7 +354,8 @@ export default function Index() {
           <section className="relative mb-8 overflow-hidden rounded-3xl border border-border bg-background px-6 py-10 shadow-sm sm:px-10 sm:py-12 print:hidden">
             <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
             <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-info/10 blur-3xl" />
-            <div className="relative max-w-3xl">
+            <div className="relative grid items-center gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
+            <div>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
                 <Sparkles className="h-3.5 w-3.5 text-primary" /> Compliance-Check für HR · Rechtsstand {LEGAL_AS_OF}
               </span>
@@ -368,6 +369,27 @@ export default function Index() {
                 <Button onClick={() => scrollTo("check")} className="h-11 rounded-xl px-5 text-base font-semibold shadow-sm">Jetzt prüfen <ArrowRight className="h-4 w-4" /></Button>
                 <Button variant="outline" onClick={() => scrollTo("cases")} className="h-11 rounded-xl px-5 text-base">Musterfall ansehen</Button>
               </div>
+            </div>
+            {/* Vorschau eines Ergebnisses */}
+            <button type="button" onClick={() => loadCase(CASES[2])} aria-label="Musterfall Saisonnière aus Portugal öffnen" className="group relative hidden rotate-1 rounded-2xl border border-border bg-background p-5 text-left shadow-xl transition hover:rotate-0 hover:shadow-2xl lg:block">
+              <div className="flex items-center justify-between">
+                <StatusBadge result={casePreviews[2]} />
+                <span className="text-[11px] text-muted-foreground">Beispiel</span>
+              </div>
+              <p className="mt-3 text-base font-semibold text-foreground">{CASES[2].title}</p>
+              <p className="text-xs text-muted-foreground">{CASES[2].subtitle}</p>
+              <p className="mt-3 rounded-xl bg-info-soft px-3 py-2 text-sm text-foreground">{casePreviews[2].kurzGesagt.replace(/^Kurz gesagt:\s*/, "")}</p>
+              {casePreviews[2].deadlines[0] && (
+                <div className="mt-3 flex items-center justify-between rounded-xl border border-border px-3 py-2 text-sm">
+                  <span className="flex items-center gap-1.5 text-muted-foreground"><CalendarClock className="h-4 w-4" /> {casePreviews[2].deadlines[0].label}</span>
+                  <span className="font-semibold text-foreground">{casePreviews[2].deadlines[0].date}</span>
+                </div>
+              )}
+              <div className="mt-3 flex flex-wrap gap-1.5">
+                {casePreviews[2].refs.slice(0, 3).map((r) => <span key={r.label} className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px]">{r.label}</span>)}
+              </div>
+              <span className="mt-4 inline-flex items-center gap-1 text-xs font-medium text-primary">Ganzes Ergebnis ansehen <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" /></span>
+            </button>
             </div>
             <ul className="relative mt-10 grid gap-4 sm:grid-cols-3">
               {[
@@ -384,6 +406,10 @@ export default function Index() {
                 </li>
               ))}
             </ul>
+            <div className="relative mt-6 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+              <span className="font-medium">Geprüft nach</span>
+              {["FZA", "AIG", "VZAE", "VFP", "AsylG", "EntsG", "AVG", "DBG"].map((l) => <span key={l} className="rounded-md border border-border bg-background px-2 py-0.5 font-mono text-[11px] text-foreground">{l}</span>)}
+            </div>
           </section>
         )}
 
@@ -574,9 +600,12 @@ export default function Index() {
             <h2 className="text-xl font-semibold tracking-tight">Angaben zur Stelle</h2>
             <Field label="Branche" hint="Für einige Branchen gelten verschärfte Regeln (Entsendung, 8-Tage-Regel).">
               <select className={inputCls} value={input.sector} onChange={(e) => set("sector", e.target.value as Sector)}>
-                {(Object.keys(SECTOR_LABEL) as Sector[]).map((s) => (
-                  <option key={s} value={s}>{SECTOR_LABEL[s]}</option>
-                ))}
+                <optgroup label="Branchen mit besonderen Regeln (Entsendung, GAV)">
+                  {(["bau", "garten", "gastro", "reinigung", "sicherheit", "reisende", "erotik"] as Sector[]).map((s) => <option key={s} value={s}>{SECTOR_LABEL[s]}</option>)}
+                </optgroup>
+                <optgroup label="Weitere Branchen">
+                  {(["pflege", "it", "industrie", "handel", "logistik", "finanz", "bildung", "landwirtschaft", "verwaltung", "personalverleih", "andere"] as Sector[]).map((s) => <option key={s} value={s}>{SECTOR_LABEL[s]}</option>)}
+                </optgroup>
               </select>
             </Field>
             {isPosting ? (
@@ -697,6 +726,20 @@ export default function Index() {
                 </button>
               ))}
             </div>
+            <h2 className="mt-12 text-xl font-semibold tracking-tight">So funktioniert es</h2>
+            <ol className="mt-4 grid gap-3 sm:grid-cols-3">
+              {[
+                ["Angaben erfassen", "Staatsangehörigkeit, Ausweis, Einsatz und Stelle – in drei kurzen Schritten."],
+                ["Ergebnis mit Prüfpfad", "Meldung, Bewilligung oder nicht zulässig – jeder Schritt mit Artikel begründet."],
+                ["Protokoll und Fristen", "Checkliste abhaken, Fristen im Blick behalten, Prüfprotokoll als PDF ablegen."],
+              ].map(([t, d], k) => (
+                <li key={t} className="rounded-2xl border border-border bg-background p-5 shadow-sm">
+                  <span className="grid h-8 w-8 place-items-center rounded-full bg-primary text-sm font-bold text-primary-foreground">{k + 1}</span>
+                  <p className="mt-3 text-sm font-semibold text-foreground">{t}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">{d}</p>
+                </li>
+              ))}
+            </ol>
             <p className="mt-6 rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Warum feste Regeln statt KI?</span> Gleiche Eingaben führen immer zum gleichen, überprüfbaren Ergebnis – ohne erfundene Artikel.</p>
           </section>
         )}

@@ -33,6 +33,13 @@ export type Sector =
   | "pflege"
   | "logistik"
   | "it"
+  | "industrie"
+  | "handel"
+  | "landwirtschaft"
+  | "finanz"
+  | "bildung"
+  | "verwaltung"
+  | "personalverleih"
   | "andere";
 export type YesNoUnknown = "ja" | "nein" | "unklar";
 export type Qualification = "" | "kader" | "spezialist" | "andere";
@@ -202,9 +209,16 @@ export const SECTOR_LABEL: Record<Sector, string> = {
   sicherheit: "Überwachungs- und Sicherheitsdienst",
   reisende: "Reisendengewerbe",
   erotik: "Erotikgewerbe",
-  pflege: "Pflege/Gesundheit",
-  logistik: "Logistik",
-  it: "IT/Tech",
+  pflege: "Pflege und Gesundheitswesen",
+  logistik: "Transport und Logistik",
+  it: "Informatik und Telekommunikation",
+  industrie: "Industrie und Produktion",
+  handel: "Detailhandel und Verkauf",
+  landwirtschaft: "Landwirtschaft",
+  finanz: "Banken, Versicherungen und Beratung",
+  bildung: "Bildung, Forschung und Wissenschaft",
+  verwaltung: "Öffentliche Verwaltung",
+  personalverleih: "Personalverleih (Temporärbranche)",
   andere: "Andere Branche",
 };
 

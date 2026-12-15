@@ -1,5 +1,5 @@
 import { runCheck, validate, type CheckInput as EngineInput, type CheckResult } from "./permitEngine";
-import { STAFFING_FOREIGN_TEXT, STAFFING_DRITT_REASON, STAFFING_EU_HINT, CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT, DRITT_B_VALIDITY_TEXT, ANSTELLUNG_MELDUNG_SANCTIONS, CROSS_BORDER_TAX_TEXT, CROSS_BORDER_TAX_OTHER } from "./legalSources";
+import { SECTOR_HINTS, STAFFING_FOREIGN_TEXT, STAFFING_DRITT_REASON, STAFFING_EU_HINT, CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT, DRITT_B_VALIDITY_TEXT, ANSTELLUNG_MELDUNG_SANCTIONS, CROSS_BORDER_TAX_TEXT, CROSS_BORDER_TAX_OTHER } from "./legalSources";
 
 export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string };
 export type Staffing = "nein" | "verleih_ch" | "verleih_ausland";
@@ -72,6 +72,8 @@ export function presentResult(input: CheckInput, raw: CheckResult): PresentedRes
   if (input.residence === "ausland" && input.mode === "anstellung" && residenceCountry !== "DE") {
     result.hints = result.hints.map(h => h.title === "Quellensteuer" && residenceCountry !== "DE" ? { ...h, text: CROSS_BORDER_TAX_TEXT[residenceCountry] ?? CROSS_BORDER_TAX_OTHER } : h);
   }
+  const sectorHint = SECTOR_HINTS[input.sector];
+  if (sectorHint && input.nationality !== "CH" && !result.hints.some(h => h.title === sectorHint.title)) result.hints = [...result.hints, { tone: "info", title: sectorHint.title, text: sectorHint.text, refs: sectorHint.refs }];
   return result;
 }
 

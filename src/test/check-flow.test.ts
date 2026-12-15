@@ -135,3 +135,19 @@ describe("Personalverleih", () => {
     expect(evaluateCheck({ ...base, staffing: "nein" })).toEqual(evaluateCheck(base));
   });
 });
+
+describe("Branchen", () => {
+  it("adds the recognition hint for healthcare without changing the decision", () => {
+    const base = evaluateCheck(input);
+    const result = evaluateCheck({ ...input, sector: "pflege" });
+    expect(result.status).toBe(base.status);
+    expect(result.headline).toBe(base.headline);
+    expect(result.hints.some(h => h.title === "Reglementierter Beruf")).toBe(true);
+  });
+  it("treats new sectors like other sectors in the rules", () => {
+    for (const sector of ["industrie", "handel", "finanz", "verwaltung"] as const) {
+      const i = { ...input, mode: "entsendung" as const, sector, unbefristet: false, endDate: "2027-02-05" };
+      expect(runCheck(i).status).toBe(runCheck({ ...i, sector: "andere" }).status);
+    }
+  });
+});
