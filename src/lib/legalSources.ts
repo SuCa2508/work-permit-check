@@ -34,11 +34,16 @@ export function articleUrl(label: string): string | undefined {
 
 export const CROATIA_TEXT = "Für kroatische Staatsangehörige gilt die volle Personenfreizügigkeit. Die Übergangsregelung des Kroatien-Protokolls zum FZA ist am 31. Dezember 2026 abgelaufen; Kontingente können nicht mehr eingeführt werden. Es gelten dieselben Regeln wie für die übrigen EU/EFTA-Staaten.";
 export const QUOTA_TEXT = "Die Bewilligung wird an die Höchstzahlen nach Anhang 1–4 VZAE angerechnet. Die Zahlen legt der Bundesrat jährlich fest.";
-export const STATUS_S_FUTURE = "Der Bundesrat prüft eine Neuregelung des Schutzstatus S ab März 2027. Fällt der Status S weg, prüft die Behörde die Erwerbstätigkeit nach den allgemeinen Regeln für Drittstaatsangehörige. Aktuellen Stand beim SEM prüfen.";
+export const STATUS_S_FUTURE = "Der Bundesrat hat entschieden, den Schutzstatus S nicht vor dem 4. März 2028 aufzuheben. Aktuellen Stand beim SEM prüfen.";
+export const EU_PERMIT_KURZ_TEXT = "Die Person hat Anspruch auf den Ausweis. Sie muss angemeldet werden, darf die Stelle aber nach der Anmeldung antreten.";
+export const DRITT_ANSTELLUNG_LAIEN_TEXT = "Wer nicht aus der EU/EFTA kommt, braucht für eine Anstellung in der Schweiz eine Bewilligung der Behörde, auch für kurze Einsätze.";
 export const CHANGELOG = [
   { date: "02.12.2026", change: "Quellenführung und Rechtsstand eingeführt", rule: "Alle Rechtsquellen und Prüfprotokolle" },
   { date: "02.12.2026", change: "Volle Personenfreizügigkeit für Kroatien erläutert", rule: "Kroatien / EU-EFTA" },
   { date: "02.12.2026", change: "Schutzstatus S: Herbst 2025 und Hinweis zum Wegfall ergänzt", rule: "Erwerbstätigkeit mit Schutzstatus S" },
   { date: "02.12.2026", change: "Stellenmeldepflicht auf 2027 und SECO-Check-Up verwiesen", rule: "Art. 21a AIG / Art. 53a ff. AVV" },
   { date: "02.12.2026", change: "Höchstzahlen ohne feste Zahlen mit jährlicher Festlegung erläutert", rule: "Anhang 1–4 VZAE; bestehende Ausnahmen unverändert" },
+  { date: "15.12.2026", change: "Kurz gesagt für EU/EFTA-Ausweise B, L und G neu gefasst", rule: "Ergebnis EU/EFTA-Anstellung (Ausweis B/L/G EU/EFTA)" },
+  { date: "15.12.2026", change: "Schutzstatus S: Datum auf 1. Dezember 2025 und Entscheid des Bundesrats zur Aufhebung", rule: "Erwerbstätigkeit mit Schutzstatus S" },
+  { date: "15.12.2026", change: "Erklärung «Was heisst das?» für Anstellungen von Drittstaatsangehörigen präzisiert", rule: "Drittstaat / Stellenantritt" },
 ];

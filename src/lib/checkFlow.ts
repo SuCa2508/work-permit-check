@@ -1,5 +1,5 @@
 import { runCheck, validate, type CheckInput, type CheckResult } from "./permitEngine";
-import { CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR } from "./legalSources";
+import { CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT } from "./legalSources";
 
 export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string };
 export type FieldErrors = Partial<Record<keyof CheckInput, string>>;
@@ -37,9 +37,11 @@ export function clarificationResult(reason: string): PresentedResult {
 
 // Presentation only: decisions, exceptions, deadlines and tasks remain the engine's output.
 export function presentResult(input: CheckInput, raw: CheckResult): PresentedResult {
-  const text = (value: string) => value.replace(/Seit dem 1\. Dezember 2025/g, "Seit Herbst 2025");
-  const result: PresentedResult = { ...raw, legalAsOf: LEGAL_AS_OF, summary: text(raw.summary), hints: raw.hints.map(h => ({ ...h, text: text(h.text) })) };
+  const result: PresentedResult = { ...raw, legalAsOf: LEGAL_AS_OF };
   if (input.nationality === "CH") result.durationInfo = "Schweizer Staatsangehörigkeit – keine weiteren ausländerrechtlichen Angaben nötig";
+  // Declaratory EU/EFTA permits (B, L, G): the claim exists, only the registration is required.
+  if (input.nationality === "EU" && /^Ausweis (B|L|G) EU\/EFTA/.test(raw.permitLabel)) result.kurzGesagt = EU_PERMIT_KURZ_TEXT;
+  result.path = result.path.map(p => p.question === "Art der Tätigkeit" && p.laienText.startsWith("Wer nicht aus der EU/EFTA kommt") ? { ...p, laienText: DRITT_ANSTELLUNG_LAIEN_TEXT } : p);
   result.hints = result.hints.filter(h => h.title !== "Kroatien" && h.title !== "Höchstzahlen des Folgejahres").map(h => h.title === "Zukunft des Status S" ? { ...h, text: STATUS_S_FUTURE } : h);
   if (input.nationality === "EU" && input.country === "HR") result.hints.push({ tone: "info", title: "Kroatien", text: CROATIA_TEXT });
   // Do not overwrite quota exemptions (short stays and third-country cross-border permits).
