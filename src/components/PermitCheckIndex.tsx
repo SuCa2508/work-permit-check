@@ -12,7 +12,6 @@ import {
   AlertTriangle,
   ArrowLeft,
   ArrowRight,
-  ChevronDown,
   BookOpen,
   CalendarClock,
   Check,
@@ -26,6 +25,9 @@ import {
   Scale,
   ShieldCheck,
   XCircle,
+  Lock,
+  Sparkles,
+  HelpCircle,
 } from "lucide-react";
 import {
   CheckResult,
@@ -115,11 +117,28 @@ const PERMITS_BY_NAT: Record<Nationality, [Permit, string][]> = {
   ],
 };
 
-const STATUS_STYLE: Record<Status, { bg: string; ring: string; text: string; label: string; Icon: typeof Check }> = {
-  frei: { bg: "bg-success-soft", ring: "ring-success", text: "text-success", label: "Keine Formalität", Icon: CheckCircle2 },
-  meldung: { bg: "bg-info-soft", ring: "ring-info", text: "text-info", label: "Meldepflicht", Icon: Info },
-  bewilligung: { bg: "bg-warning-soft", ring: "ring-warning", text: "text-warning", label: "Bewilligungspflicht", Icon: FileWarning },
-  unzulaessig: { bg: "bg-danger-soft", ring: "ring-destructive", text: "text-destructive", label: "Nicht zulässig", Icon: XCircle },
+type StatusStyle = { bg: string; ring: string; text: string; badge: string; label: string; Icon: typeof Check };
+const STATUS_STYLE: Record<Status, StatusStyle> = {
+  frei: { bg: "bg-success-soft", ring: "ring-success/40", text: "text-success", badge: "bg-success text-white", label: "Keine Formalität", Icon: CheckCircle2 },
+  meldung: { bg: "bg-info-soft", ring: "ring-info/40", text: "text-info", badge: "bg-info text-white", label: "Meldepflicht", Icon: Info },
+  bewilligung: { bg: "bg-warning-soft", ring: "ring-warning/40", text: "text-warning", badge: "bg-warning text-white", label: "Bewilligungspflicht", Icon: FileWarning },
+  unzulaessig: { bg: "bg-danger-soft", ring: "ring-destructive/40", text: "text-destructive", badge: "bg-destructive text-white", label: "Nicht zulässig", Icon: XCircle },
+};
+const CLARIFY_STYLE: StatusStyle = { bg: "bg-muted", ring: "ring-border", text: "text-muted-foreground", badge: "bg-muted-foreground text-white", label: "Individuelle Abklärung", Icon: HelpCircle };
+const styleFor = (r: PresentedResult) => (r.needsClarification ? CLARIFY_STYLE : STATUS_STYLE[r.status]);
+
+function StatusBadge({ result }: { result: PresentedResult }) {
+  const st = styleFor(result);
+  return <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${st.badge}`}><st.Icon className="h-3 w-3" />{st.label}</span>;
+}
+
+const daysUntil = (ddmmyyyy: string) => {
+  const [d, m, y] = ddmmyyyy.split(".").map(Number);
+  if (!d || !m || !y) return null;
+  const target = Date.UTC(y, m - 1, d);
+  const now = new Date();
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86400000);
 };
 
 /* ------------------------------------------------------------------ */
@@ -129,7 +148,7 @@ const STATUS_STYLE: Record<Status, { bg: string; ring: string; text: string; lab
 function Field({ label, hint, children, error }: { label: string; hint?: string; children: ReactNode; error?: string }) {
   return (
     <label className="block">
-      <span className="text-sm font-medium text-foreground">{label}</span>
+      <span className="text-sm font-semibold text-foreground">{label}</span>
       {hint && <span className="mt-0.5 block text-xs text-muted-foreground"><LegalText text={hint} /></span>}
       <div className={`mt-1.5 ${error ? "rounded-md ring-1 ring-destructive [&_input]:border-destructive [&_select]:border-destructive" : ""}`}>{children}</div>
       {error && <span role="alert" className="mt-1 block text-xs text-destructive">{error}</span>}
@@ -138,7 +157,7 @@ function Field({ label, hint, children, error }: { label: string; hint?: string;
 }
 
 const inputCls =
-  "w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
+  "w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground shadow-sm focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20";
 
 function Choice<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: [T, string, string?][] }) {
   return (
@@ -149,7 +168,7 @@ function Choice<T extends string>({ value, onChange, options }: { value: T; onCh
           type="button"
           onClick={() => onChange(v)}
           className={`h-auto flex-col items-start justify-start gap-0 whitespace-normal rounded-lg border px-3 py-2.5 text-left text-sm transition ${
-            value === v ? "border-primary bg-primary-soft text-primary ring-2 ring-primary/20" : "border-input bg-background text-foreground hover:border-muted-foreground"
+            value === v ? "border-primary bg-primary-soft text-primary ring-2 ring-primary/20" : "border-input bg-background text-foreground hover:border-primary/40 hover:bg-muted/60"
           }`}
         >
           <span className="font-medium">{label}</span>
@@ -175,11 +194,11 @@ function Refs({ refs }: { refs?: LegalRef[] }) {
     <span className="mt-1 flex flex-wrap gap-1.5">
       {refs.map((r, k) =>
         (articleUrl(r.label) ?? r.url) ? (
-          <a key={k} href={articleUrl(r.label) ?? r.url} target="_blank" rel="noreferrer" className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground underline-offset-2 hover:bg-border hover:underline">
+          <a key={k} href={articleUrl(r.label) ?? r.url} target="_blank" rel="noreferrer" className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground underline-offset-2 hover:border-primary/40 hover:text-primary hover:underline">
             {r.label}
           </a>
         ) : (
-          <span key={k} className="rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-foreground">
+          <span key={k} className="rounded-md border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
             {r.label}
           </span>
         ),
@@ -190,9 +209,9 @@ function Refs({ refs }: { refs?: LegalRef[] }) {
 
 function Section({ icon: Icon, title, children }: { icon: typeof Check; title: string; children: ReactNode }) {
   return (
-    <section className="rounded-xl border border-border bg-background p-5 shadow-sm print:break-inside-avoid print:shadow-none">
+    <section className="rounded-2xl border border-border bg-background p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_4px_16px_rgba(16,24,40,0.04)] print:break-inside-avoid print:shadow-none">
       <h3 className="mb-3 flex items-center gap-2 text-base font-semibold text-foreground">
-        <Icon className="h-4 w-4 text-primary" /> {title}
+        <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary-soft"><Icon className="h-4 w-4 text-primary" /></span> {title}
       </h3>
       {children}
     </section>
@@ -210,14 +229,15 @@ export default function Index() {
   const [step, setStep] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
-  const [casesOpen, setCasesOpen] = useState(false);
+  const [attempted, setAttempted] = useState(false);
 
   const set = <K extends keyof CheckInput>(k: K, v: CheckInput[K]) => setInput((p) => ({ ...p, [k]: v }));
   const [protocol, setProtocol] = useState<ProtocolMetadata | undefined>();
   const [caseTitle, setCaseTitle] = useState("");
   const [checkedAt, setCheckedAt] = useState<string | undefined>();
-  const errorsByField = stepErrors(input, step);
-  const errors = Object.values(errorsByField);
+  const allStepErrors = stepErrors(input, step);
+  const errors = Object.values(allStepErrors);
+  const errorsByField = attempted ? allStepErrors : {};
   const result = useMemo(() => step === 3 ? evaluateCheck(input) : null, [step, input]);
   const finish = () => {
     const date = new Date().toISOString();
@@ -232,18 +252,27 @@ export default function Index() {
   const preview = useMemo(() => step === 2 ? evaluateCheck(input) : null, [step, input]);
   const showAmpelQuestions = !!preview?.ampel && preview.status === "bewilligung";
 
+  const casePreviews = useMemo(() => CASES.map((c) => evaluateCheck({ ...EMPTY, ...c.input, residenceCountry: c.input.residence === "ausland" ? c.input.country ?? "" : "" })), []);
+  const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
+  const next = () => {
+    if (errors.length) { setAttempted(true); return; }
+    setAttempted(false);
+    if (step === 2) finish(); else setStep((s) => s + 1);
+  };
+
   const loadCase = (c: (typeof CASES)[number]) => {
     setInput({ ...EMPTY, ...c.input, residenceCountry: c.input.residence === "ausland" ? c.input.country ?? "" : "" });
     setDone({});
-    setCasesOpen(false);
     setCaseTitle(c.title);
     finish();
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const reset = () => {
     setInput({ ...EMPTY, startDate: isoIn(30) });
     setDone({});
     setCaseTitle("");
     setProtocol(undefined);
+    setAttempted(false);
     setStep(0);
   };
 
@@ -294,9 +323,9 @@ export default function Index() {
   };
 
   return (
-    <div className="min-h-screen bg-muted text-foreground">
+    <div className="min-h-screen bg-muted/60 text-foreground">
       {/* Header */}
-      <header className="border-b border-border bg-background print:border-none">
+      <header className="sticky top-0 z-30 border-b border-border bg-background/90 backdrop-blur print:static print:border-none">
         <div className="mx-auto grid max-w-5xl grid-cols-[minmax(0,1fr)_auto] items-center gap-3 px-4 py-4 sm:flex sm:flex-wrap sm:justify-between">
           <Link to="/" onClick={reset} className="flex min-w-0 items-center gap-3">
             <div className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-primary text-primary-foreground">
@@ -307,6 +336,11 @@ export default function Index() {
               <p className="text-xs text-muted-foreground">Bewilligungs- und Meldepflicht-Check für HR</p>
             </div>
           </Link>
+          <nav className="hidden items-center gap-1 text-sm md:flex print:hidden">
+            <Button variant="ghost" onClick={() => { reset(); setTimeout(() => scrollTo("check"), 50); }} className="px-3 text-muted-foreground hover:text-foreground">Prüfen</Button>
+            <Button variant="ghost" onClick={() => { reset(); setTimeout(() => scrollTo("cases"), 50); }} className="px-3 text-muted-foreground hover:text-foreground">Musterfälle</Button>
+            <Button variant="ghost" asChild className="px-3 text-muted-foreground hover:text-foreground"><Link to="/rechtsstand">Rechtsstand</Link></Button>
+          </nav>
           <div className="col-span-2 min-w-0 sm:contents"><AccountControls /></div>
           <Button variant="ghost" onClick={reset} aria-label="Neue Prüfung" title="Neue Prüfung" className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted print:hidden">
             <RotateCcw className="h-4 w-4" /> <span className="hidden sm:inline">Neue Prüfung</span>
@@ -315,8 +349,54 @@ export default function Index() {
       </header>
 
       <main className="mx-auto max-w-5xl px-4 py-6">
+        {/* Hero */}
+        {step === 0 && (
+          <section className="relative mb-8 overflow-hidden rounded-3xl border border-border bg-background px-6 py-10 shadow-sm sm:px-10 sm:py-12 print:hidden">
+            <div aria-hidden className="pointer-events-none absolute -right-24 -top-24 h-72 w-72 rounded-full bg-primary/10 blur-3xl" />
+            <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-info/10 blur-3xl" />
+            <div className="relative max-w-3xl">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
+                <Sparkles className="h-3.5 w-3.5 text-primary" /> Compliance-Check für HR · Rechtsstand {LEGAL_AS_OF}
+              </span>
+              <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">
+                Meldung oder Bewilligung? <span className="text-primary">In 3 Minuten geklärt</span> – mit Rechtsgrundlage.
+              </h2>
+              <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+                Die richtige Bewilligung. Die richtige Frist. Der richtige Artikel. Für die Anstellung ausländischer Mitarbeitender in der Schweiz.
+              </p>
+              <div className="mt-6 flex flex-wrap gap-3">
+                <Button onClick={() => scrollTo("check")} className="h-11 rounded-xl px-5 text-base font-semibold shadow-sm">Jetzt prüfen <ArrowRight className="h-4 w-4" /></Button>
+                <Button variant="outline" onClick={() => scrollTo("cases")} className="h-11 rounded-xl px-5 text-base">Musterfall ansehen</Button>
+              </div>
+            </div>
+            <ul className="relative mt-10 grid gap-4 sm:grid-cols-3">
+              {[
+                { Icon: Scale, title: "Mit Rechtsgrundlage", text: "Jede Rechtsfolge mit Artikel und Link auf Fedlex." },
+                { Icon: CalendarClock, title: "Fristen und Checkliste", text: "Was bis wann zu tun ist – für Arbeitgeber und Mitarbeitende." },
+                { Icon: Lock, title: "Daten bleiben im Browser", text: "Die Prüfung läuft lokal, ohne Übertragung der Angaben." },
+              ].map(({ Icon, title, text }) => (
+                <li key={title} className="flex gap-3 rounded-2xl border border-border bg-muted/50 p-4">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-background shadow-sm"><Icon className="h-4.5 w-4.5 text-primary" /></span>
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{title}</p>
+                    <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">{text}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
         {/* Stepper */}
-        <ol className="mb-6 flex items-center gap-2 text-sm print:hidden">
+        <div id="check" className="scroll-mt-24" />
+        <div className="mb-6 sm:hidden print:hidden">
+          <div className="flex items-center justify-between text-sm">
+            <span className="font-semibold text-foreground">Schritt {step + 1} von {STEPS.length}</span>
+            <span className="text-muted-foreground">{STEPS[step]}</span>
+          </div>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-primary transition-all" style={{ width: `${((step + 1) / STEPS.length) * 100}%` }} /></div>
+        </div>
+        <ol className="mb-6 hidden items-center gap-2 text-sm sm:flex print:hidden">
           {STEPS.map((s, k) => (
             <li key={s} className="flex flex-1 items-center gap-2">
               <Button variant="ghost"
@@ -327,7 +407,7 @@ export default function Index() {
                 <span className={`grid h-6 w-6 shrink-0 place-items-center rounded-full text-xs ${k === step ? "bg-primary text-primary-foreground" : k < step ? "bg-foreground text-primary-foreground" : "bg-border text-muted-foreground"}`}>
                   {k < step ? <Check className="h-3.5 w-3.5" /> : k + 1}
                 </span>
-                <span className="hidden sm:inline">{s}</span>
+                <span>{s}</span>
               </Button>
               {k < STEPS.length - 1 && <span className="h-px flex-1 bg-border" />}
             </li>
@@ -336,9 +416,9 @@ export default function Index() {
 
         {/* Schritt 1: Person */}
         {step === 0 && (
-          <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
-            <div className="space-y-5 rounded-xl border border-border bg-background p-5 shadow-sm">
-              <h2 className="text-lg font-semibold">Wer soll in der Schweiz arbeiten?</h2>
+          <div>
+            <div className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm sm:p-8">
+              <h2 className="text-xl font-semibold tracking-tight">Wer soll in der Schweiz arbeiten?</h2>
               <Field label="Staatsangehörigkeit">
                 <Choice<Nationality>
                   value={input.nationality}
@@ -371,35 +451,13 @@ export default function Index() {
               )}
             </div>
 
-            <aside className="h-fit rounded-xl border border-border bg-background shadow-sm">
-              <Button variant="ghost"
-                type="button"
-                onClick={() => setCasesOpen((o) => !o)}
-                aria-expanded={casesOpen}
-                className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left text-sm font-semibold text-foreground"
-              >
-                Musterfälle für die Demo ({CASES.length})
-                <ChevronDown className={`h-4 w-4 transition-transform ${casesOpen ? "rotate-180" : ""}`} />
-              </Button>
-              {casesOpen && (
-              <div className="space-y-2 border-t border-border p-3">
-              <p className="text-xs text-muted-foreground">Oder Musterfall laden</p>
-              {CASES.map((c) => (
-                <Button variant="ghost" key={c.title} onClick={() => loadCase(c)} className="h-auto w-full flex-col items-start whitespace-normal rounded-lg border border-border bg-background px-3 py-2 text-left shadow-sm transition hover:border-primary hover:bg-primary-soft/40">
-                  <span className="block text-sm font-medium">{c.title}</span>
-                  <span className="block text-xs text-muted-foreground">{c.subtitle}</span>
-                </Button>
-              ))}
-              </div>
-              )}
-            </aside>
           </div>
         )}
 
         {/* Schritt 2: Einsatz */}
         {step === 1 && (
-          <div className="space-y-5 rounded-xl border border-border bg-background p-5 shadow-sm">
-            <h2 className="text-lg font-semibold">Angaben zum Einsatz</h2>
+          <div className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm sm:p-8">
+            <h2 className="text-xl font-semibold tracking-tight">Angaben zum Einsatz</h2>
             {showMode && (
               <Field label="Art des Einsatzes">
                 <Choice
@@ -512,8 +570,8 @@ export default function Index() {
 
         {/* Schritt 3: Stelle */}
         {step === 2 && (
-          <div className="space-y-5 rounded-xl border border-border bg-background p-5 shadow-sm">
-            <h2 className="text-lg font-semibold">Angaben zur Stelle</h2>
+          <div className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm sm:p-8">
+            <h2 className="text-xl font-semibold tracking-tight">Angaben zur Stelle</h2>
             <Field label="Branche" hint="Für einige Branchen gelten verschärfte Regeln (Entsendung, 8-Tage-Regel).">
               <select className={inputCls} value={input.sector} onChange={(e) => set("sector", e.target.value as Sector)}>
                 {(Object.keys(SECTOR_LABEL) as Sector[]).map((s) => (
@@ -603,23 +661,45 @@ export default function Index() {
         {step < 3 && (
           <div className="mt-6 flex justify-between print:hidden">
             <Button variant="ghost"
-              onClick={() => setStep((s) => Math.max(0, s - 1))}
+              onClick={() => { setAttempted(false); setStep((s) => Math.max(0, s - 1)); }}
               disabled={step === 0}
-              className="flex items-center gap-1.5 rounded-lg border border-input bg-background px-4 py-2 text-sm font-medium text-foreground disabled:opacity-40"
+              className="flex items-center gap-1.5 rounded-xl border border-input bg-background px-4 py-2.5 text-sm font-medium text-foreground disabled:opacity-40"
             >
               <ArrowLeft className="h-4 w-4" /> Zurück
             </Button>
             <Button variant="ghost"
-              onClick={() => step === 2 ? finish() : setStep((s) => s + 1)}
-              disabled={errors.length > 0}
-              className="flex items-center gap-1.5 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary disabled:opacity-40"
+              onClick={next}
+              className="flex items-center gap-1.5 rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm hover:bg-primary/90 hover:text-primary-foreground"
             >
               {step === 2 ? "Prüfung starten" : "Weiter"} <ArrowRight className="h-4 w-4" />
             </Button>
           </div>
         )}
 
-
+        {/* Musterfälle */}
+        {step === 0 && (
+          <section id="cases" className="mt-12 scroll-mt-24 print:hidden">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-2">
+              <div>
+                <h2 className="text-xl font-semibold tracking-tight">Musterfälle</h2>
+                <p className="text-sm text-muted-foreground">Ein Klick lädt den Fall und zeigt das vollständige Ergebnis.</p>
+              </div>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {CASES.map((c, k) => (
+                <button key={c.title} type="button" onClick={() => loadCase(c)} className="group flex h-full flex-col items-start gap-3 rounded-2xl border border-border bg-background p-4 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40">
+                  <StatusBadge result={casePreviews[k]} />
+                  <span>
+                    <span className="block text-sm font-semibold text-foreground">{c.title}</span>
+                    <span className="mt-0.5 block text-xs text-muted-foreground">{c.subtitle}</span>
+                  </span>
+                  <span className="mt-auto inline-flex items-center gap-1 text-xs font-medium text-primary">Ergebnis ansehen <ArrowRight className="h-3 w-3 transition group-hover:translate-x-0.5" /></span>
+                </button>
+              ))}
+            </div>
+            <p className="mt-6 rounded-2xl border border-border bg-background p-4 text-sm text-muted-foreground"><span className="font-semibold text-foreground">Warum feste Regeln statt KI?</span> Gleiche Eingaben führen immer zum gleichen, überprüfbaren Ergebnis – ohne erfundene Artikel.</p>
+          </section>
+        )}
       </main>
     </div>
   );
@@ -651,31 +731,36 @@ export function ResultView({
   metadata?: ProtocolMetadata;
   checkedAt?: string;
 }) {
-  const st = result.needsClarification ? { ...STATUS_STYLE.bewilligung, label: "Individuelle Abklärung", Icon: Info } : STATUS_STYLE[result.status];
+  const st = styleFor(result);
   const doneCount = result.tasks.filter((t) => done[t.id]).length;
+  const nextDeadline = result.deadlines.find((d) => !d.overdue) ?? result.deadlines[0];
+  const nextDays = nextDeadline ? daysUntil(nextDeadline.date) : null;
+  const refCount = new Set([...result.refs, ...result.path.flatMap((p) => p.refs ?? [])].map((r) => r.label)).size;
 
   return (
     <div className="min-w-0 space-y-5">
-      <p className="font-semibold text-primary">Rechtsstand: {result.legalAsOf ?? (readOnly ? "November 2026 (gespeicherter Originalstand)" : LEGAL_AS_OF)}</p>
-      <p className="rounded-xl border border-border bg-background px-5 py-4 text-base font-medium text-foreground shadow-sm">{result.kurzGesagt}</p>
+      <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
+        <BookOpen className="h-3.5 w-3.5" /> Rechtsstand: {result.legalAsOf ?? (readOnly ? "November 2026 (gespeicherter Originalstand)" : LEGAL_AS_OF)}
+      </p>
       {/* Ergebnis-Banner */}
-      <div className={`rounded-xl p-5 ring-1 ${st.bg} ${st.ring}`}>
+      <div className={`rounded-2xl p-6 ring-1 sm:p-7 ${st.bg} ${st.ring}`}>
+        <p className="mb-5 text-lg font-semibold leading-snug text-foreground sm:text-xl">{result.kurzGesagt}</p>
         <div className="grid min-w-0 gap-4">
           <div className="flex min-w-0 items-start gap-3">
             <st.Icon className={`mt-0.5 h-7 w-7 shrink-0 ${st.text}`} />
             <div className="min-w-0 break-words">
-              <p className={`text-xs font-semibold uppercase tracking-wide ${st.text}`}>{st.label}</p>
-              <h2 className="text-xl font-bold text-foreground">{result.headline}</h2>
+              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${st.badge}`}>{st.label}</span>
+              <h2 className="mt-2 hyphens-auto text-xl font-bold tracking-tight text-foreground sm:text-2xl">{result.headline}</h2>
               <p className="mt-1 text-sm font-medium text-foreground">{result.permitLabel}</p>
               <p className="mt-0.5 text-xs text-muted-foreground">{result.durationInfo}</p>
             </div>
           </div>
           <div className="grid gap-2 sm:flex sm:flex-wrap print:hidden">
             {input && <ProtocolExport input={input} result={result} done={done} title={title} metadata={metadata} checkedAt={checkedAt} />}
-            <Button variant="ghost" onClick={onCopy} className="flex items-center gap-1.5 rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground hover:bg-muted">
+            <Button variant="ghost" onClick={onCopy} className="flex items-center gap-1.5 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted">
               <ClipboardCopy className="h-4 w-4" /> {copied ? "Kopiert" : "Protokoll kopieren"}
             </Button>
-            <Button variant="ghost" onClick={onPrint} className="flex items-center gap-1.5 rounded-lg border border-input bg-background px-3 py-1.5 text-sm text-foreground hover:bg-muted">
+            <Button variant="ghost" onClick={onPrint} className="flex items-center gap-1.5 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted">
               <Printer className="h-4 w-4" /> Drucken / PDF
             </Button>
           </div>
@@ -683,6 +768,31 @@ export function ResultView({
         <p className="mt-4 text-sm leading-relaxed text-foreground"><LegalText text={result.summary} /></p>
         <div className="mt-3">
           <Refs refs={result.refs} />
+        </div>
+      </div>
+
+      {/* Kennzahlen */}
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className={`rounded-2xl border p-4 shadow-sm ${nextDeadline?.overdue ? "border-destructive/40 bg-danger-soft" : nextDays !== null && nextDays < 7 ? "border-warning/40 bg-warning-soft" : "border-border bg-background"}`}>
+          <p className="text-xs font-medium text-muted-foreground">Nächste Frist</p>
+          {nextDeadline ? (
+            <>
+              <p className="mt-1 text-xl font-bold text-foreground">{nextDeadline.date}</p>
+              <p className={`text-xs font-medium ${nextDeadline.overdue ? "text-destructive" : nextDays !== null && nextDays < 7 ? "text-warning" : "text-muted-foreground"}`}>
+                {nextDays === null ? nextDeadline.label : nextDays < 0 ? `seit ${-nextDays} ${-nextDays === 1 ? "Tag" : "Tagen"} verpasst` : nextDays === 0 ? "heute" : `noch ${nextDays} ${nextDays === 1 ? "Tag" : "Tage"}`}
+              </p>
+            </>
+          ) : <p className="mt-1 text-xl font-bold text-foreground">–</p>}
+        </div>
+        <div className="rounded-2xl border border-border bg-background p-4 shadow-sm">
+          <p className="text-xs font-medium text-muted-foreground">Offene Aufgaben</p>
+          <p className="mt-1 text-xl font-bold text-foreground">{result.tasks.length - doneCount} <span className="text-sm font-medium text-muted-foreground">von {result.tasks.length}</span></p>
+          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-success transition-all" style={{ width: `${result.tasks.length ? (doneCount / result.tasks.length) * 100 : 0}%` }} /></div>
+        </div>
+        <div className="rounded-2xl border border-border bg-background p-4 shadow-sm">
+          <p className="text-xs font-medium text-muted-foreground">Rechtsgrundlagen</p>
+          <p className="mt-1 text-xl font-bold text-foreground">{refCount}</p>
+          <p className="text-xs text-muted-foreground">Artikel, verlinkt auf Fedlex</p>
         </div>
       </div>
 
@@ -715,10 +825,10 @@ export function ResultView({
       <div className="grid gap-5 lg:grid-cols-2">
         {/* Prüfpfad */}
         <Section icon={Scale} title="Prüfpfad">
-          <ol className="relative space-y-4 border-l border-border pl-5">
+          <ol className="relative ml-1 space-y-5 border-l-2 border-border pl-6">
             {result.path.map((p, k) => (
               <li key={k} className="relative">
-                <span className="absolute -left-[27px] top-0.5 grid h-4 w-4 place-items-center rounded-full bg-foreground text-[10px] font-bold text-primary-foreground">{k + 1}</span>
+                <span className="absolute -left-[31px] top-0 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-primary text-[11px] font-bold text-primary-foreground shadow-sm">{k + 1}</span>
                 <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"><LegalText text={p.question} /></p>
                 <p className="text-sm font-medium text-foreground"><LegalText text={p.answer} /></p>
                 <p className="mt-2 text-xs font-semibold text-foreground">Was heisst das?</p>
