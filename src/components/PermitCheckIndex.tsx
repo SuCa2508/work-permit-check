@@ -26,7 +26,6 @@ import {
   ShieldCheck,
   XCircle,
   Lock,
-  Sparkles,
   HelpCircle,
 } from "lucide-react";
 import {
@@ -356,10 +355,7 @@ export default function Index() {
             <div aria-hidden className="pointer-events-none absolute -bottom-28 -left-20 h-72 w-72 rounded-full bg-info/10 blur-3xl" />
             <div className="relative grid items-center gap-10 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,0.85fr)]">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-muted px-3 py-1 text-xs font-medium text-muted-foreground">
-                <Sparkles className="h-3.5 w-3.5 text-primary" /> Compliance-Check für HR · Rechtsstand {LEGAL_AS_OF}
-              </span>
-              <h2 className="mt-4 text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">
+              <h2 className="text-3xl font-bold leading-tight tracking-tight text-foreground sm:text-5xl">
                 Meldung oder Bewilligung? <span className="text-primary">In 3 Minuten geklärt</span> – mit Rechtsgrundlage.
               </h2>
               <p className="mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
