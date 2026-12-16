@@ -39,6 +39,8 @@ import {
   X,
   History,
   Sparkle,
+  ChevronDown,
+  Download,
 } from "lucide-react";
 import {
   CheckResult,
@@ -138,7 +140,25 @@ const STATUS_STYLE: Record<Status, StatusStyle> = {
   unzulaessig: { bg: "bg-danger-soft", ring: "ring-destructive/40", text: "text-destructive", badge: "bg-destructive text-white", label: "Nicht zulässig", Icon: XCircle },
 };
 const CLARIFY_STYLE: StatusStyle = { bg: "bg-muted", ring: "ring-border", text: "text-muted-foreground", badge: "bg-muted-foreground text-white", label: "Individuelle Abklärung", Icon: HelpCircle };
-const styleFor = (r: PresentedResult) => (r.needsClarification ? CLARIFY_STYLE : STATUS_STYLE[r.status]);
+const DECLARATORY_STYLE: StatusStyle = { bg: "bg-info-soft", ring: "ring-info/40", text: "text-info", badge: "bg-info text-white", label: "Anmelden – Anspruch auf Ausweis", Icon: CheckCircle2 };
+const styleFor = (r: PresentedResult) => (r.needsClarification ? CLARIFY_STYLE : r.declaratory ? DECLARATORY_STYLE : STATUS_STYLE[r.status]);
+
+function Collapsible({ id, icon: Icon, title, subtitle, open, onToggle, children }: { id?: string; icon: typeof Check; title: string; subtitle?: string; open: boolean; onToggle: () => void; children: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-24 rounded-2xl border border-border bg-background shadow-sm print:break-inside-avoid print:shadow-none">
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-center gap-3 px-5 py-4 text-left print:hidden">
+        <span className="grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-primary-soft"><Icon className="h-4 w-4 text-primary" /></span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-base font-semibold text-foreground">{title}</span>
+          {subtitle && <span className="block text-xs text-muted-foreground">{subtitle}</span>}
+        </span>
+        <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition ${open ? "rotate-180" : ""}`} />
+      </button>
+      <h3 className="hidden px-5 pt-4 text-base font-semibold print:block">{title}</h3>
+      <div className={`${open ? "block" : "hidden"} px-5 pb-5 print:block`}>{children}</div>
+    </section>
+  );
+}
 
 function StatusBadge({ result }: { result: PresentedResult }) {
   const st = styleFor(result);
@@ -1007,125 +1027,160 @@ export function ResultView({
 }) {
   const st = styleFor(result);
   const doneCount = result.tasks.filter((t) => done[t.id]).length;
-  const nextDeadline = result.deadlines.find((d) => !d.overdue) ?? result.deadlines[0];
-  const nextDays = nextDeadline ? daysUntil(nextDeadline.date) : null;
-  const refCount = new Set([...result.refs, ...result.path.flatMap((p) => p.refs ?? [])].map((r) => r.label)).size;
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const toggle = (k: string) => setOpen((p) => ({ ...p, [k]: !p[k] }));
+  const topRefs = result.refs.slice(0, 3);
+  const moreRefs = new Set([...result.refs.slice(3), ...result.path.flatMap((p) => p.refs ?? [])].map((r) => r.label)).size;
+  const warnHints = result.hints.filter((h) => h.tone === "warn");
+  const infoHints = result.hints.filter((h) => h.tone !== "warn");
+  const openPath = () => { setOpen((p) => ({ ...p, path: true })); setTimeout(() => document.getElementById("pruefpfad")?.scrollIntoView({ behavior: "smooth", block: "start" }), 30); };
 
   return (
     <div className="min-w-0 space-y-5">
-      <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
-        <BookOpen className="h-3.5 w-3.5" /> Rechtsstand: {result.legalAsOf ?? (readOnly ? "November 2026 (gespeicherter Originalstand)" : LEGAL_AS_OF)}{!readOnly && ` · ${LEGAL_SCOPE.replace(/\.$/, "")} · geprüft am ${LEGAL_CHECKED}`}
-      </p>
-      {/* Ergebnis-Banner */}
-      <div className={`rounded-2xl p-6 ring-1 sm:p-7 ${st.bg} ${st.ring}`}>
-        <p className="mb-5 text-lg font-semibold leading-snug text-foreground sm:text-xl">{result.kurzGesagt}</p>
-        <div className="grid min-w-0 gap-4">
-          <div className="flex min-w-0 items-start gap-3">
-            <st.Icon className={`mt-0.5 h-7 w-7 shrink-0 ${st.text}`} />
-            <div className="min-w-0 break-words">
-              <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${st.badge}`}>{st.label}</span>
-              <h2 className="mt-2 hyphens-auto text-xl font-bold tracking-tight text-foreground sm:text-2xl">{result.headline}</h2>
-              <p className="mt-1 text-sm font-medium text-foreground">{result.permitLabel}</p>
-              <p className="mt-0.5 text-xs text-muted-foreground">{result.durationInfo}</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
+          <BookOpen className="h-3.5 w-3.5" /> Rechtsstand: {result.legalAsOf ?? (readOnly ? "November 2026 (gespeicherter Originalstand)" : LEGAL_AS_OF)}{!readOnly && ` · ${LEGAL_SCOPE.replace(/\.$/, "")} · geprüft am ${LEGAL_CHECKED}`}
+        </p>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="rounded-xl shadow-sm print:hidden"><Download className="h-4 w-4" /> Exportieren <ChevronDown className="h-4 w-4" /></Button>
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 space-y-2 p-3">
+            <p className="px-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Für die Personalakte</p>
+            <div className="grid gap-2 [&_button]:w-full [&_button]:justify-start">
+              {input && <ProtocolExport input={input} result={result} done={done} title={title} metadata={metadata} checkedAt={checkedAt} />}
+              <Button variant="outline" onClick={onCopy}><ClipboardCopy className="h-4 w-4" /> {copied ? "Kopiert" : "Protokoll als Text kopieren"}</Button>
+              <Button variant="outline" onClick={onPrint}><Printer className="h-4 w-4" /> Seite drucken</Button>
             </div>
-          </div>
-          <div className="grid gap-2 sm:flex sm:flex-wrap print:hidden">
-            {input && <ProtocolExport input={input} result={result} done={done} title={title} metadata={metadata} checkedAt={checkedAt} />}
-            {input && !readOnly && result.status !== "frei" && <EmployeeExport input={input} result={result} title={title} />}
-            <Button variant="ghost" onClick={onCopy} className="flex items-center gap-1.5 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted">
-              <ClipboardCopy className="h-4 w-4" /> {copied ? "Kopiert" : "Protokoll kopieren"}
-            </Button>
-            <Button variant="ghost" onClick={onPrint} className="flex items-center gap-1.5 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted">
-              <Printer className="h-4 w-4" /> Drucken / PDF
-            </Button>
+            {input && !readOnly && result.status !== "frei" && (
+              <>
+                <p className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Für die Mitarbeiterin oder den Mitarbeiter</p>
+                <div className="grid gap-2 [&_button]:w-full [&_button]:justify-start"><EmployeeExport input={input} result={result} title={title} /></div>
+              </>
+            )}
+            {result.deadlines.some((d) => !d.overdue) && (
+              <>
+                <p className="px-1 pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Kalender</p>
+                <Button variant="outline" className="w-full justify-start" onClick={() => downloadIcs(result.deadlines.filter((d) => !d.overdue), title ?? "", "Fristen.ics")}><CalendarPlus className="h-4 w-4" /> Alle Fristen in den Kalender</Button>
+              </>
+            )}
+          </PopoverContent>
+        </Popover>
+      </div>
+
+      {/* 1. Ergebnis */}
+      <div className={`rounded-2xl p-6 ring-1 sm:p-7 ${st.bg} ${st.ring}`}>
+        <p className="text-lg font-semibold leading-snug text-foreground sm:text-xl">{result.kurzGesagt}</p>
+        <div className="mt-5 flex min-w-0 items-start gap-3 border-t border-foreground/10 pt-5">
+          <st.Icon className={`mt-0.5 h-7 w-7 shrink-0 ${st.text}`} />
+          <div className="min-w-0 break-words">
+            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${st.badge}`}>{st.label}</span>
+            <h2 className="mt-2 hyphens-auto text-xl font-bold tracking-tight text-foreground sm:text-2xl">{result.headline}</h2>
+            <p className="mt-1 text-sm font-medium text-foreground"><LegalText text={result.permitLabel} /></p>
+            <p className="mt-0.5 text-xs text-muted-foreground">{result.durationInfo}</p>
           </div>
         </div>
         <p className="mt-4 text-sm leading-relaxed text-foreground"><LegalText text={result.summary} /></p>
-        <div className="mt-3">
-          <Refs refs={result.refs} />
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Refs refs={topRefs} />
+          {moreRefs > 0 && <button type="button" onClick={openPath} className="mt-1 text-xs font-medium text-primary hover:underline print:hidden">Begründung mit allen Artikeln ansehen</button>}
         </div>
       </div>
 
-      {/* Kennzahlen */}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className={`rounded-2xl border p-4 shadow-sm ${nextDeadline?.overdue ? "border-destructive/40 bg-danger-soft" : nextDays !== null && nextDays < 7 ? "border-warning/40 bg-warning-soft" : "border-border bg-background"}`}>
-          <p className="text-xs font-medium text-muted-foreground">Nächste Frist</p>
-          {nextDeadline ? (
-            <>
-              <p className="mt-1 text-xl font-bold text-foreground">{nextDeadline.date}</p>
-              <p className={`text-xs font-medium ${nextDeadline.overdue ? "text-destructive" : nextDays !== null && nextDays < 7 ? "text-warning" : "text-muted-foreground"}`}>
-                {nextDays === null ? nextDeadline.label : nextDays < 0 ? `seit ${-nextDays} ${-nextDays === 1 ? "Tag" : "Tagen"} verpasst` : nextDays === 0 ? "heute" : `noch ${nextDays} ${nextDays === 1 ? "Tag" : "Tage"}`}
-              </p>
-            </>
-          ) : <p className="mt-1 text-xl font-bold text-foreground">–</p>}
-        </div>
-        <div className="rounded-2xl border border-border bg-background p-4 shadow-sm">
-          <p className="text-xs font-medium text-muted-foreground">Offene Aufgaben</p>
-          <p className="mt-1 text-xl font-bold text-foreground">{result.tasks.length - doneCount} <span className="text-sm font-medium text-muted-foreground">von {result.tasks.length}</span></p>
-          <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-border"><div className="h-full rounded-full bg-success transition-all" style={{ width: `${result.tasks.length ? (doneCount / result.tasks.length) * 100 : 0}%` }} /></div>
-        </div>
-        <div className="rounded-2xl border border-border bg-background p-4 shadow-sm">
-          <p className="text-xs font-medium text-muted-foreground">Rechtsgrundlagen</p>
-          <p className="mt-1 text-xl font-bold text-foreground">{refCount}</p>
-          <p className="text-xs text-muted-foreground">Artikel, verlinkt auf Fedlex</p>
-        </div>
-      </div>
-
-      {scenarios.length > 0 && (
-        <Section icon={Sparkle} title="Was wäre wenn? Rechtsfolge je nach Dauer">
-          <p className="mb-3 text-sm text-muted-foreground">Gleiche Angaben, nur mit anderer Dauer der Anstellung. So sehen Sie, wo die gesetzlichen Schwellen liegen.</p>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {scenarios.map((sc) => (
-              <div key={sc.key} className={`rounded-xl border p-4 ${sc.current ? "border-primary ring-2 ring-primary/20" : "border-border"}`}>
-                <div className="flex items-center justify-between gap-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sc.label}</p>
-                  {sc.current && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Ihre Angabe</span>}
-                </div>
-                <div className="mt-2"><StatusBadge result={sc.result} /></div>
-                <p className="mt-2 text-sm font-semibold text-foreground">{sc.result.headline}</p>
-                <p className="text-xs text-muted-foreground">{sc.result.permitLabel}</p>
+      {/* Wichtige Warnungen */}
+      {warnHints.length > 0 && (
+        <div className="space-y-2">
+          {warnHints.map((h) => (
+            <div key={h.title} role="note" className="flex gap-3 rounded-2xl border border-warning/40 bg-warning-soft p-4">
+              <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-warning" />
+              <div>
+                <p className="text-sm font-semibold text-foreground">{h.title}</p>
+                <p className="text-sm text-foreground"><LegalText text={h.text} /></p>
+                <Refs refs={h.refs} />
               </div>
-            ))}
-          </div>
-        </Section>
+            </div>
+          ))}
+        </div>
       )}
 
+      {/* 2. Was ist zu tun? */}
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
+        <Section icon={CalendarClock} title="Fristen">
+          {result.deadlines.length === 0 ? (
+            <p className="text-sm text-muted-foreground">Keine ausländerrechtlichen Fristen.</p>
+          ) : (
+            <ul className="space-y-2">
+              {result.deadlines.map((d) => {
+                const days = daysUntil(d.date);
+                return (
+                  <li key={d.label} className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg px-3 py-2 ${d.overdue ? "bg-danger-soft" : d.indicative ? "border border-dashed border-border" : "bg-muted"}`}>
+                    <div>
+                      <p className="text-sm font-medium">{d.indicative && <span className="mr-1.5 rounded bg-background px-1.5 py-0.5 text-[10px] font-semibold uppercase text-muted-foreground">Empfehlung</span>}{d.label.replace(/^Empfohlen: /, "")}</p>
+                      <p className="text-xs text-muted-foreground"><LegalText text={d.basis.replace(/ · Richtwert$/, "")} terms={false} /></p>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <p className={`text-sm font-semibold ${d.overdue ? "text-destructive" : "text-foreground"}`}>{d.date}</p>
+                      <p className={`text-xs ${d.overdue ? "font-medium text-destructive" : "text-muted-foreground"}`}>{d.overdue ? (d.indicative ? "knapp" : "verpasst") : days === null ? "" : days === 0 ? "heute" : `in ${days} ${days === 1 ? "Tag" : "Tagen"}`}</p>
+                      {!d.overdue && (
+                        <button type="button" onClick={() => downloadIcs([d], title ?? "", "Frist.ics")} className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline print:hidden" aria-label={`${d.label} in den Kalender eintragen`}>
+                          <CalendarPlus className="h-3 w-3" /> In Kalender
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </Section>
+
+        <Section icon={ListChecks} title={`Was ist zu tun? (${doneCount}/${result.tasks.length} erledigt)`}>
+          <ul className="space-y-2">
+            {result.tasks.map((t) => (
+              <li key={t.id}>
+                <label className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-muted">
+                  <input type="checkbox" disabled={readOnly} className="mt-0.5 h-4 w-4 accent-primary" checked={!!done[t.id]} onChange={(e) => setDone((p) => ({ ...p, [t.id]: e.target.checked }))} />
+                  <span className={`text-sm ${done[t.id] ? "text-muted-foreground line-through" : "text-foreground"}`}>
+                    <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{t.who}</span>
+                    <LegalText text={t.text} />
+                  </span>
+                </label>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      </div>
+
       {result.ampel && (
-        <Section icon={ShieldCheck} title="Voraussetzungs-Ampel">
+        <Section icon={ShieldCheck} title="Was die Behörde prüft">
           <ul className="space-y-3">
             {result.ampel.map((a) => (
               <li key={a.label} className="flex items-start gap-3">
-                <span
-                  aria-label={a.tone === "gruen" ? "grün" : a.tone}
-                  className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full ${a.tone === "gruen" ? "bg-success" : a.tone === "gelb" ? "bg-warning" : "bg-destructive"}`}
-                />
+                <span aria-label={a.tone === "gruen" ? "grün" : a.tone} className={`mt-1 h-3.5 w-3.5 shrink-0 rounded-full ${a.tone === "gruen" ? "bg-success" : a.tone === "gelb" ? "bg-warning" : "bg-destructive"}`} />
                 <div>
-                  <p className="text-sm font-medium">{a.label}</p>
+                  <p className="text-sm font-medium"><LegalText text={a.label} /></p>
                   <p className="text-sm text-muted-foreground"><LegalText text={a.text} /></p>
                   <Refs refs={a.refs} />
                 </div>
               </li>
             ))}
           </ul>
-          {result.ampelNotes?.map((n) => (
-            <p key={n} className="mt-3 text-sm text-foreground"><LegalText text={n} /></p>
-          ))}
-          <p className="mt-4 text-sm font-bold text-foreground">
-            <LegalText text="Keine Erfolgsprognose: Auf eine Bewilligung besteht kein Anspruch; die Behörde entscheidet nach Ermessen (Art. 96 AIG)." />
-          </p>
+          {result.ampelNotes?.map((n) => <p key={n} className="mt-3 text-sm text-foreground"><LegalText text={n} /></p>)}
+          <p className="mt-4 text-sm font-bold text-foreground"><LegalText text="Keine Erfolgsprognose: Auf eine Bewilligung besteht kein Anspruch; die Behörde entscheidet nach Ermessen (Art. 96 AIG)." /></p>
         </Section>
       )}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        {/* Prüfpfad */}
-        <Section icon={Scale} title="Prüfpfad">
+      {/* 3. Details zum Aufklappen */}
+      <div className="space-y-3">
+        <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground print:hidden">Details</p>
+        <Collapsible id="pruefpfad" icon={Scale} title="Begründung Schritt für Schritt" subtitle={`${result.path.length} Schritte mit Erklärung und Gesetzesartikeln`} open={!!open.path} onToggle={() => toggle("path")}>
           <ol className="relative ml-1 space-y-5 border-l-2 border-border pl-6">
             {result.path.map((p, k) => (
               <li key={k} className="relative">
                 <span className="absolute -left-[31px] top-0 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-primary text-[11px] font-bold text-primary-foreground shadow-sm">{k + 1}</span>
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"><LegalText text={p.question} /></p>
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"><LegalText text={p.question} terms={false} /></p>
                     <p className="text-sm font-medium text-foreground"><LegalText text={p.answer} /></p>
                   </div>
                   {onEdit && STEP_OF_QUESTION(p.question) !== null && (
@@ -1144,105 +1199,65 @@ export function ResultView({
               </li>
             ))}
           </ol>
-        </Section>
+        </Collapsible>
 
-        <div className="space-y-5">
-          {/* Fristen */}
-          <Section icon={CalendarClock} title="Fristen">
-            {result.deadlines.length === 0 ? (
-              <p className="text-sm text-muted-foreground">Keine ausländerrechtlichen Fristen.</p>
-            ) : (
-              <ul className="space-y-2">
-                {result.deadlines.map((d) => (
-                  <li key={d.label} className={`grid grid-cols-[minmax(0,1fr)_auto] items-start gap-3 rounded-lg px-3 py-2 ${d.overdue ? "bg-danger-soft" : "bg-muted"}`}>
-                    <div>
-                      <p className="text-sm font-medium">{d.label}</p>
-                      <p className="text-xs text-muted-foreground"><LegalText text={d.basis} />{d.indicative ? " · Richtwert" : ""}</p>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      <p className={`text-sm font-semibold ${d.overdue ? "text-destructive" : "text-foreground"}`}>{d.date}</p>
-                      {d.overdue && <p className="text-xs font-medium text-destructive">{d.indicative ? "knapp" : "verpasst"}</p>}
-                      {!d.overdue && (
-                        <button type="button" onClick={() => downloadIcs([d], title ?? "", "Frist.ics")} className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline print:hidden" aria-label={`${d.label} in den Kalender eintragen`}>
-                          <CalendarPlus className="h-3 w-3" /> In Kalender
-                        </button>
-                      )}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-            {result.deadlines.filter((d) => !d.overdue).length > 1 && (
-              <Button type="button" variant="outline" size="sm" onClick={() => downloadIcs(result.deadlines.filter((d) => !d.overdue), title ?? "", "Fristen.ics")} className="mt-3 rounded-lg print:hidden">
-                <CalendarPlus className="h-4 w-4" /> Alle Fristen in Kalender
-              </Button>
-            )}
-          </Section>
-
-          {/* Sanktionen */}
-          {result.sanctions && (
-            <Section icon={AlertTriangle} title="Folgen bei Verstössen">
-              <p className="text-sm text-foreground"><LegalText text={result.sanctions} /></p>
-              <Refs refs={result.sanctionRefs} />
-            </Section>
-          )}
-        </div>
-      </div>
-
-      {/* Checkliste */}
-      <Section icon={ListChecks} title={`Checkliste (${doneCount}/${result.tasks.length} erledigt)`}>
-        <ul className="space-y-2">
-          {result.tasks.map((t) => (
-            <li key={t.id}>
-              <label className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-muted">
-                <input type="checkbox" disabled={readOnly} className="mt-0.5 h-4 w-4 accent-primary" checked={!!done[t.id]} onChange={(e) => setDone((p) => ({ ...p, [t.id]: e.target.checked }))} />
-                <span className={`text-sm ${done[t.id] ? "text-muted-foreground line-through" : "text-foreground"}`}>
-                  <span className="mr-2 rounded bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">{t.who}</span>
-                  <LegalText text={t.text} />
-                </span>
-              </label>
-            </li>
-          ))}
-        </ul>
-      </Section>
-
-      {/* Hinweise */}
-      {result.hints.length > 0 && (
-        <Section icon={Info} title="Weitere Hinweise">
-          <ul className="space-y-3">
-            {result.hints.map((h) => (
-              <li key={h.title} className="flex gap-3">
-                {h.tone === "warn" ? <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" /> : <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />}
-                <div>
-                  <p className="text-sm font-medium">{h.title}</p>
-                  <p className="text-sm text-muted-foreground"><LegalText text={h.text} /></p>
-                  <Refs refs={h.refs} />
-                  {h.title.startsWith("Stellenmeldepflicht") && <Button asChild variant="outline" className="mt-2 h-auto whitespace-normal"><a href="https://www.arbeit.swiss" target="_blank" rel="noopener noreferrer">Beruf im Check-Up des SECO prüfen</a></Button>}
+        {scenarios.length > 0 && (
+          <Collapsible icon={Sparkle} title="Was wäre wenn die Anstellung kürzer oder länger dauert?" subtitle="Vergleich der Rechtsfolgen nach Dauer" open={!!open.whatif} onToggle={() => toggle("whatif")}>
+            <div className="grid gap-3 sm:grid-cols-3">
+              {scenarios.map((sc) => (
+                <div key={sc.key} className={`rounded-xl border p-4 ${sc.current ? "border-primary ring-2 ring-primary/20" : "border-border"}`}>
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sc.label}</p>
+                    {sc.current && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Ihre Angabe</span>}
+                  </div>
+                  <div className="mt-2"><StatusBadge result={sc.result} /></div>
+                  <p className="mt-2 text-sm font-semibold text-foreground">{sc.result.headline}</p>
+                  <p className="text-xs text-muted-foreground">{sc.result.permitLabel}</p>
                 </div>
+              ))}
+            </div>
+          </Collapsible>
+        )}
+
+        {result.sanctions && (
+          <Collapsible icon={AlertTriangle} title="Folgen bei Verstössen" subtitle="Was droht, wenn Pflichten nicht eingehalten werden" open={!!open.sanctions} onToggle={() => toggle("sanctions")}>
+            <p className="text-sm text-foreground"><LegalText text={result.sanctions} /></p>
+            <Refs refs={result.sanctionRefs} />
+          </Collapsible>
+        )}
+
+        {infoHints.length > 0 && (
+          <Collapsible icon={Info} title="Weitere Hinweise" subtitle={infoHints.map((h) => h.title).join(" · ")} open={!!open.hints} onToggle={() => toggle("hints")}>
+            <ul className="space-y-3">
+              {infoHints.map((h) => (
+                <li key={h.title} className="flex gap-3">
+                  <Info className="mt-0.5 h-4 w-4 shrink-0 text-info" />
+                  <div>
+                    <p className="text-sm font-medium">{h.title}</p>
+                    <p className="text-sm text-muted-foreground"><LegalText text={h.text} /></p>
+                    <Refs refs={h.refs} />
+                    {h.title.startsWith("Stellenmeldepflicht") && <Button asChild variant="outline" className="mt-2 h-auto whitespace-normal"><a href="https://www.arbeit.swiss" target="_blank" rel="noopener noreferrer">Beruf im Check-Up des SECO prüfen</a></Button>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </Collapsible>
+        )}
+
+        <Collapsible icon={BookOpen} title="Rechtsquellen" subtitle={citedSources(result).map((x) => x.abbr).join(", ")} open={!!open.sources} onToggle={() => toggle("sources")}>
+          <ul className="grid gap-1 text-sm sm:grid-cols-2">
+            {citedSources(result).map((src) => (
+              <li key={src.abbr}>
+                {src.url ? (
+                  <a href={src.url} target="_blank" rel="noreferrer" className="text-foreground underline-offset-2 hover:underline"><span className="font-medium">{src.abbr}</span> – {src.title} (SR {src.sr})</a>
+                ) : (
+                  <span className="text-foreground"><span className="font-medium">{src.abbr}</span> – {src.title} (SR {src.sr})</span>
+                )}
               </li>
             ))}
           </ul>
-        </Section>
-      )}
-
-      {/* Quellen */}
-      <Section icon={BookOpen} title="Rechtsquellen">
-        <ul className="grid gap-1 text-sm sm:grid-cols-2">
-          {citedSources(result).map((s) => (
-            <li key={s.abbr}>
-              {s.url ? (
-                <a href={s.url} target="_blank" rel="noreferrer" className="text-foreground underline-offset-2 hover:underline">
-                  <span className="font-medium">{s.abbr}</span> – {s.title} (SR {s.sr})
-                </a>
-              ) : (
-                <span className="text-foreground">
-                  <span className="font-medium">{s.abbr}</span> – {s.title} (SR {s.sr})
-                </span>
-              )}
-            </li>
-          ))}
-        </ul>
-      </Section>
+        </Collapsible>
+      </div>
     </div>
   );
 }

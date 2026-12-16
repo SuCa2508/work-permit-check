@@ -21,16 +21,16 @@ export function EmployeeExport({ input, result, title = "" }: { input: CheckInpu
   }, [input, result, title]);
   return (
     <>
-      <Button variant="outline" disabled={!ready} onClick={() => ready && void ready.deliver(ready.blob, ready.filename).catch(() => setError("Download fehlgeschlagen."))} className="rounded-xl shadow-sm">
-        <Users className="h-4 w-4" /> Checkliste für Mitarbeitende (DE/EN)
+      <Button variant="outline" disabled={!ready} onClick={() => ready && void ready.deliver(ready.blob, ready.filename).catch(() => setError("Download fehlgeschlagen."))} >
+        <Users className="h-4 w-4" /> Checkliste als PDF (Deutsch/Englisch)
       </Button>
       <Button
         variant="ghost"
         disabled={!ready}
         onClick={async () => { if (!ready) return; try { await navigator.clipboard.writeText(ready.text); setCopied(true); setTimeout(() => setCopied(false), 2000); } catch { setError("Kopieren nicht möglich."); } }}
-        className="rounded-xl border border-input bg-background px-3 text-sm shadow-sm hover:bg-muted"
+        className="border border-input"
       >
-        <ClipboardCopy className="h-4 w-4" /> {copied ? "Kopiert" : "Text für E-Mail"}
+        <ClipboardCopy className="h-4 w-4" /> {copied ? "Kopiert" : "Checkliste als Text für E-Mail"}
       </Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
     </>

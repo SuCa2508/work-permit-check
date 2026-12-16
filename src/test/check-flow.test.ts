@@ -35,18 +35,21 @@ describe("Corrected wording", () => {
   it("uses the claim sentence for EU/EFTA permits B, L and G", () => {
     const b = evaluateCheck(input);
     expect(b.permitLabel).toBe("Ausweis B EU/EFTA (5 Jahre)");
-    expect(b.kurzGesagt).toBe(claim);
+    expect(b.kurzGesagt).toMatch(/^Kurz gesagt: Die Person darf .*arbeiten\. Sie hat Anspruch auf den Ausweis/);
+    expect(b.declaratory).toBe(true);
     const l = evaluateCheck({ ...input, unbefristet: false, endDate: "2027-06-30" });
     expect(l.permitLabel).toBe("Ausweis L EU/EFTA (Dauer des Arbeitsvertrags)");
-    expect(l.kurzGesagt).toBe(claim);
+    expect(l.kurzGesagt).toMatch(/^Kurz gesagt: Die Person darf .*arbeiten\. Sie hat Anspruch auf den Ausweis/);
+    expect(l.declaratory).toBe(true);
     const g = evaluateCheck({ ...input, residence: "ausland" as const });
     expect(g.permitLabel).toContain("Ausweis G EU/EFTA");
-    expect(g.kurzGesagt).toBe(claim);
+    expect(g.kurzGesagt).toMatch(/^Kurz gesagt: Die Person darf .*arbeiten\. Sie hat Anspruch auf den Ausweis/);
+    expect(g.declaratory).toBe(true);
   });
   it("keeps the previous sentence for third-country permits", () => {
     const d = evaluateCheck({ ...input, nationality: "DRITT" as const });
     expect(d.status).toBe("bewilligung");
-    expect(d.kurzGesagt).toBe("Kurz gesagt: Die Person darf erst arbeiten, wenn die Behörde es erlaubt hat – das Gesuch muss rechtzeitig vorher gestellt werden.");
+    expect(d.kurzGesagt).toMatch(/^Kurz gesagt: Die Person darf erst arbeiten, wenn die Bewilligung erteilt ist\./);
   });
   it("shows the corrected Status S date and the Federal Council decision", () => {
     const s = evaluateCheck({ ...input, nationality: "DRITT" as const, permit: "S" as const });
@@ -76,7 +79,7 @@ describe("Scoped permit and tax corrections", () => {
     const result = evaluateCheck(i);
     expect(result.summary).not.toContain("Gültigkeit des Ausweises B");
     expect(result.durationInfo).toBe(runCheck(i).durationInfo);
-    expect(result.kurzGesagt).toBe("Kurz gesagt: Die Person darf erst arbeiten, wenn die Behörde es erlaubt hat – das Gesuch muss rechtzeitig vorher gestellt werden.");
+    expect(result.kurzGesagt).toMatch(/^Kurz gesagt: Die Person darf erst arbeiten, wenn die Bewilligung erteilt ist\./);
   });
   it("uses employment-reporting sanctions without posting sanctions", () => {
     const result = evaluateCheck({ ...input, unbefristet: false, endDate: "2027-03-01" });

@@ -2,7 +2,7 @@ import { runCheck, validate, parseISO, fmt, type CheckInput as EngineInput, type
 import { SOCIAL_SECURITY_TELEWORK, HEALTH_OPTION_TASK, RAV_TASK_REPORT, RAV_TASK_WAIT, REGULATED_TEXT, REGULATED_TASK, UK_ACQUIRED_RIGHTS_TEXT, HOLIDAY_NOTE } from "./legalSources";
 import { SECTOR_HINTS, STAFFING_FOREIGN_TEXT, STAFFING_DRITT_REASON, STAFFING_EU_HINT, CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT, DRITT_B_VALIDITY_TEXT, ANSTELLUNG_MELDUNG_SANCTIONS, CROSS_BORDER_TAX_TEXT, CROSS_BORDER_TAX_OTHER } from "./legalSources";
 
-export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string };
+export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string; declaratory?: boolean };
 export type Staffing = "nein" | "verleih_ch" | "verleih_ausland";
 export type CheckInput = EngineInput & { residenceCountry?: string; staffing?: Staffing; permitUnknown?: boolean; permitValidUntil?: string; regulated?: YesNoUnknown; ukAcquiredRights?: boolean };
 export type FieldErrors = Partial<Record<keyof CheckInput, string>>;
@@ -47,7 +47,7 @@ export function presentResult(input: CheckInput, raw: CheckResult): PresentedRes
   const result: PresentedResult = { ...raw, legalAsOf: LEGAL_AS_OF };
   if (input.nationality === "CH") result.durationInfo = "Schweizer Staatsangehörigkeit – keine weiteren ausländerrechtlichen Angaben nötig";
   // Declaratory EU/EFTA permits (B, L, G): the claim exists, only the registration is required.
-  if (input.nationality === "EU" && /^Ausweis (B|L|G) EU\/EFTA/.test(raw.permitLabel)) result.kurzGesagt = EU_PERMIT_KURZ_TEXT;
+  if (input.nationality === "EU" && /^Ausweis (B|L|G) EU\/EFTA/.test(raw.permitLabel)) { result.kurzGesagt = EU_PERMIT_KURZ_TEXT; result.declaratory = true; result.headline = raw.headline.replace(/^Bewilligungspflicht: /, "Anmeldung mit Anspruch auf "); }
   result.path = result.path.map(p => p.question === "Art der Tätigkeit" && p.laienText.startsWith("Wer nicht aus der EU/EFTA kommt") ? { ...p, laienText: DRITT_ANSTELLUNG_LAIEN_TEXT } : p);
   result.hints = result.hints.filter(h => h.title !== "Kroatien" && h.title !== "Höchstzahlen des Folgejahres").map(h => h.title === "Zukunft des Status S" ? { ...h, text: STATUS_S_FUTURE } : h);
   if (input.nationality === "EU" && input.country === "HR") result.hints.push({ tone: "info", title: "Kroatien", text: CROATIA_TEXT });
@@ -232,5 +232,30 @@ export function applyPracticeDetails(input: CheckInput, result: PresentedResult)
     }
   }
   out.deadlines.sort((a, b) => a.iso.localeCompare(b.iso));
+  out.kurzGesagt = plainSummary(input, out);
   return out;
+}
+
+/** «Kurz gesagt» in Alltagssprache: ob und ab wann die Person arbeiten darf. */
+export function plainSummary(input: CheckInput, r: PresentedResult): string {
+  if (r.needsClarification) return r.kurzGesagt;
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(input.startDate);
+  const ab = valid ? ` ab dem ${fmt(parseISO(input.startDate))}` : "";
+  const legal = r.deadlines.find((d) => !d.indicative);
+  const first = r.deadlines[0];
+  if (r.kurzGesagt.includes("höchstens acht Tage")) return r.kurzGesagt;
+  switch (r.status) {
+    case "frei":
+      return `Kurz gesagt: Die Person darf${ab} arbeiten. Es braucht keine Meldung und keine Bewilligung.`;
+    case "meldung": {
+      const what = input.mode === "entsendung" ? "der Einsatz online gemeldet ist" : input.permit === "S" || input.permit === "F" || input.permit === "B_FL" ? "der Arbeitgeber die Arbeit gemeldet hat" : "der Arbeitgeber den Stellenantritt online gemeldet hat";
+      return `Kurz gesagt: Die Person darf${ab} arbeiten, sobald ${what}${legal ? ` – spätestens am ${legal.date}` : ""}. Eine Bewilligung braucht es nicht.`;
+    }
+    case "bewilligung":
+      if (r.declaratory) return `Kurz gesagt: Die Person darf${ab} arbeiten. Sie hat Anspruch auf den Ausweis; vor Arbeitsbeginn muss sie angemeldet bzw. das Gesuch eingereicht sein${legal ? ` (spätestens am ${legal.date})` : ""}. Den Entscheid muss sie nicht abwarten.`;
+      return `Kurz gesagt: Die Person darf erst arbeiten, wenn die Bewilligung erteilt ist.${first ? ` Reichen Sie das Gesuch bis am ${first.date} ein; das Verfahren dauert oft mehrere Wochen.` : " Reichen Sie das Gesuch frühzeitig ein."}`;
+    case "unzulaessig":
+      return r.kurzGesagt.startsWith("Kurz gesagt:") ? r.kurzGesagt : `Kurz gesagt: ${r.kurzGesagt}`;
+  }
+  return r.kurzGesagt;
 }
