@@ -1,9 +1,10 @@
-import { runCheck, validate, parseISO, fmt, type CheckInput as EngineInput, type CheckResult, type Deadline } from "./permitEngine";
+import { runCheck, validate, parseISO, fmt, type CheckInput as EngineInput, type CheckResult, type Deadline, type YesNoUnknown } from "./permitEngine";
+import { SOCIAL_SECURITY_TELEWORK, HEALTH_OPTION_TASK, RAV_TASK_REPORT, RAV_TASK_WAIT, REGULATED_TEXT, REGULATED_TASK, UK_ACQUIRED_RIGHTS_TEXT, HOLIDAY_NOTE } from "./legalSources";
 import { SECTOR_HINTS, STAFFING_FOREIGN_TEXT, STAFFING_DRITT_REASON, STAFFING_EU_HINT, CROATIA_TEXT, QUOTA_TEXT, STATUS_S_FUTURE, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR, EU_PERMIT_KURZ_TEXT, DRITT_ANSTELLUNG_LAIEN_TEXT, DRITT_B_VALIDITY_TEXT, ANSTELLUNG_MELDUNG_SANCTIONS, CROSS_BORDER_TAX_TEXT, CROSS_BORDER_TAX_OTHER } from "./legalSources";
 
 export type PresentedResult = CheckResult & { needsClarification?: boolean; legalAsOf?: string };
 export type Staffing = "nein" | "verleih_ch" | "verleih_ausland";
-export type CheckInput = EngineInput & { residenceCountry?: string; staffing?: Staffing; permitUnknown?: boolean; permitValidUntil?: string };
+export type CheckInput = EngineInput & { residenceCountry?: string; staffing?: Staffing; permitUnknown?: boolean; permitValidUntil?: string; regulated?: YesNoUnknown; ukAcquiredRights?: boolean };
 export type FieldErrors = Partial<Record<keyof CheckInput, string>>;
 
 export function fieldErrors(input: CheckInput, today = new Date()): FieldErrors {
@@ -81,6 +82,7 @@ export function evaluateCheck(input: CheckInput): PresentedResult {
   try {
     if (input.nationality === "UK" && input.permit === "keine" && input.mode === "entsendung") return clarificationResult("Die Anwendbarkeit des separaten Abkommens zur Dienstleistungsmobilität Schweiz–UK für Ihren Einsatzzeitraum ist nicht durch die App abgedeckt.");
     const allowed: Record<string, string[]> = { CH: ["keine"], EU: ["keine", "C", "B_EU", "L_EU", "G_EU"], UK: ["keine", "C", "B_DRITT", "B_STUDENT"], DRITT: ["keine", "C", "B_DRITT", "B_STUDENT", "B_FL", "F", "S", "N"] };
+    if (input.nationality === "UK" && input.ukAcquiredRights) return clarificationResult(`${UK_ACQUIRED_RIGHTS_TEXT} Welche Bewilligung im Einzelfall gilt, klärt das kantonale Migrationsamt.`);
     if (!allowed[input.nationality]?.includes(input.permit)) return clarificationResult("Die Kombination aus Staatsangehörigkeit und bestehendem Ausweis ist nicht abgedeckt.");
     if (input.nationality !== "CH" && validate(input).length) return clarificationResult("Die Angaben zum Einsatzzeitraum sind unvollständig oder widersprüchlich.");
     const staffing = input.nationality !== "CH" && input.mode === "anstellung" ? input.staffing ?? "nein" : "nein";
@@ -90,16 +92,16 @@ export function evaluateCheck(input: CheckInput): PresentedResult {
     if (!result.headline || !result.summary || !result.path.length) return clarificationResult("Für diese Kombination der Angaben liegt kein vollständiger Prüfpfad vor.");
     const presented = presentResult(input, result);
     if (staffing === "verleih_ch") presented.hints = [...presented.hints, { tone: "info", title: "Personalverleih", text: STAFFING_EU_HINT, refs: [{ label: "Art. 12 AVG" }] }];
-    return applyPermitDetails(input, presented);
+    return applyPracticeDetails(input, applyPermitDetails(input, presented));
   } catch {
     return clarificationResult("Die Angaben konnten nicht vollständig ausgewertet werden.");
   }
 }
 
-export const INPUT_LABELS: Record<keyof CheckInput, string> = { permitUnknown: "Ausweis unbekannt", permitValidUntil: "Ausweis gültig bis", nationality: "Staatsangehörigkeit", country: "Staat (ISO)", residenceCountry: "Wohnsitzstaat (ISO)", staffing: "Personalverleih", permit: "Bestehender Ausweis", mode: "Art des Einsatzes", residence: "Wohnsitz", sector: "Branche", startDate: "Beginn der Tätigkeit", endDate: "Ende der Tätigkeit", unbefristet: "Unbefristet", usedDays: "Bereits beanspruchte Einsatztage", senderInEuEfta: "Entsendebetrieb in EU/EFTA", euLabourMarket12m: "EU/EFTA-Arbeitsmarktzulassung seit 12 Monaten", borderZone: "Grenzzonenvoraussetzungen erfüllt", cantonChange: "Kantonswechsel", weeklyHours: "Wochenstunden", studySixMonths: "Studium seit mindestens 6 Monaten", vacancyListed: "Berufsart meldepflichtig", swissDegree: "Schweizer Hochschulabschluss", qualification: "Qualifikation", inlandSearch: "Suchbemühungen ohne geeignete Bewerbungen", wageOk: "Übliche Lohn- und Arbeitsbedingungen", today: "Bezugsdatum der Berechnung" };
+export const INPUT_LABELS: Record<keyof CheckInput, string> = { regulated: "Reglementierter Beruf", ukAcquiredRights: "Erworbene Rechte UK (vor 2021)", permitUnknown: "Ausweis unbekannt", permitValidUntil: "Ausweis gültig bis", nationality: "Staatsangehörigkeit", country: "Staat (ISO)", residenceCountry: "Wohnsitzstaat (ISO)", staffing: "Personalverleih", permit: "Bestehender Ausweis", mode: "Art des Einsatzes", residence: "Wohnsitz", sector: "Branche", startDate: "Beginn der Tätigkeit", endDate: "Ende der Tätigkeit", unbefristet: "Unbefristet", usedDays: "Bereits beanspruchte Einsatztage", senderInEuEfta: "Entsendebetrieb in EU/EFTA", euLabourMarket12m: "EU/EFTA-Arbeitsmarktzulassung seit 12 Monaten", borderZone: "Grenzzonenvoraussetzungen erfüllt", cantonChange: "Kantonswechsel", weeklyHours: "Wochenstunden", studySixMonths: "Studium seit mindestens 6 Monaten", vacancyListed: "Berufsart meldepflichtig", swissDegree: "Schweizer Hochschulabschluss", qualification: "Qualifikation", inlandSearch: "Suchbemühungen ohne geeignete Bewerbungen", wageOk: "Übliche Lohn- und Arbeitsbedingungen", today: "Bezugsdatum der Berechnung" };
 export function inputRows(input: CheckInput): string[][] {
   const values: Record<string, string> = { CH: "Schweiz", EU: "EU/EFTA", UK: "Vereinigtes Königreich", DRITT: "Drittstaat", keine: "Kein Ausweis", schweiz: "Schweiz", ausland: "Ausland", anstellung: "Anstellung", entsendung: "Entsendung", unklar: "Weiss nicht", ja: "Ja", nein: "Nein", kader: "Führungskraft", verleih_ch: "Ja, Verleiher mit Sitz in der Schweiz", verleih_ausland: "Ja, Verleiher mit Sitz im Ausland", spezialist: "Spezialist:in", andere: "Andere" };
-  return Object.entries(INPUT_LABELS).filter(([key]) => (key !== "today" || input.today) && (key !== "residenceCountry" || input.residenceCountry !== undefined) && (key !== "staffing" || input.staffing !== undefined) && (key !== "permitUnknown" || input.permitUnknown !== undefined) && (key !== "permitValidUntil" || !!input.permitValidUntil)).map(([key, label]) => {
+  return Object.entries(INPUT_LABELS).filter(([key]) => (key !== "today" || input.today) && (key !== "residenceCountry" || input.residenceCountry !== undefined) && (key !== "staffing" || input.staffing !== undefined) && (key !== "permitUnknown" || input.permitUnknown !== undefined) && (key !== "regulated" || input.regulated !== undefined) && (key !== "ukAcquiredRights" || input.ukAcquiredRights !== undefined) && (key !== "permitValidUntil" || !!input.permitValidUntil)).map(([key, label]) => {
     const value = input[key as keyof CheckInput];
     return [label, typeof value === "boolean" ? value ? "Ja" : "Nein" : value === undefined || value === "" ? "Nicht angegeben" : values[String(value)] ?? String(value)];
   });
@@ -149,4 +151,86 @@ export function durationScenarios(input: CheckInput): DurationScenario[] {
   const scenarios = variants.map((v) => ({ key: v.key, label: v.label, result: evaluateCheck({ ...input, ...v.patch }), current: v.key === currentKey }));
   const distinct = new Set(scenarios.map((s) => `${s.result.status}|${s.result.headline}|${s.result.permitLabel}`));
   return distinct.size > 1 ? scenarios : [];
+}
+
+const minusWorkdays = (d: Date, n: number) => {
+  const out = new Date(d.getTime());
+  let left = n;
+  while (left > 0) { out.setUTCDate(out.getUTCDate() - 1); const wd = out.getUTCDay(); if (wd !== 0 && wd !== 6) left--; }
+  return out;
+};
+
+/** Praxisnahe Ergänzungen aus dem Feedback: Aufgaben, Hinweise, Prüfpfad und Richtwerte. Die Rechtsfolge (Status, Überschrift) bleibt unverändert. */
+export function applyPracticeDetails(input: CheckInput, result: PresentedResult): PresentedResult {
+  if (input.nationality === "CH" || result.needsClarification) return result;
+  const out: PresentedResult = { ...result, hints: [...result.hints], deadlines: [...result.deadlines], tasks: [...result.tasks], path: [...result.path] };
+  const today = parseISO(input.today ?? isoOf(new Date()));
+  const valid = /^\d{4}-\d{2}-\d{2}$/.test(input.startDate);
+  const start = valid ? parseISO(input.startDate) : null;
+  const addTask = (id: string, who: "Arbeitgeber" | "Arbeitnehmer:in", text: string) => { if (!out.tasks.some((t) => t.text === text)) out.tasks.push({ id, who, text }); };
+  const mkDeadline = (label: string, d: Date, basis: string, indicative: boolean): Deadline => ({ label, date: fmt(d), iso: isoOf(d), basis, overdue: d < today, indicative });
+
+  // Stellenmeldepflicht: RAV-Meldung und Sperrfrist vor dem Stellenantritt.
+  if (input.mode === "anstellung" && input.vacancyListed === "ja" && result.status !== "unzulaessig") {
+    const first = out.tasks.findIndex((t) => t.text.startsWith("Sorgfaltspflicht"));
+    out.tasks.splice(first + 1, 0, { id: "rav-melden", who: "Arbeitgeber", text: RAV_TASK_REPORT }, { id: "rav-sperrfrist", who: "Arbeitgeber", text: RAV_TASK_WAIT });
+    if (start) out.deadlines.push(mkDeadline("Stelle dem RAV melden (spätester Richtwert, vor jeder Ausschreibung)", minusWorkdays(start, 10), "Art. 21a AIG; Art. 53b AVV", true));
+  }
+
+  // Reglementierte Berufe.
+  const regulatedSector = input.sector === "pflege" || input.sector === "bildung";
+  if (input.regulated === "ja" || (input.regulated !== "nein" && regulatedSector)) {
+    if (!out.hints.some((h) => h.title === "Reglementierter Beruf")) out.hints.push({ tone: "warn", title: "Reglementierter Beruf", text: REGULATED_TEXT });
+    else out.hints = out.hints.map((h) => (h.title === "Reglementierter Beruf" ? { ...h, tone: "warn" } : h));
+    addTask("reglementiert", "Arbeitgeber", REGULATED_TASK);
+  }
+
+  // Grenzgänger:innen: Homeoffice und Krankenversicherung.
+  if (input.residence === "ausland" && input.mode === "anstellung") {
+    out.hints = out.hints.map((h) => (h.title === "Sozialversicherung" ? { ...h, text: SOCIAL_SECURITY_TELEWORK } : h));
+    const residenceCountry = input.residenceCountry || input.country;
+    if (["DE", "FR", "IT", "AT"].includes(residenceCountry)) addTask("kv-option", "Arbeitnehmer:in", HEALTH_OPTION_TASK);
+    if (input.nationality === "EU" && /Grenzgänger/.test(result.headline) && !out.path.some((p) => p.question === "Dauer") && start) {
+      const days = input.unbefristet || !input.endDate ? null : Math.round((parseISO(input.endDate).getTime() - start.getTime()) / DAY) + 1;
+      out.path.push({ question: "Dauer", answer: days === null ? "unbefristet" : `${days} Kalendertage`, consequence: "Bei mehr als drei Monaten ist eine Grenzgängerbewilligung nötig; bis drei Monate genügt die Online-Meldung.", laienText: "Wer länger als drei Monate als Grenzgänger:in arbeitet, braucht den Ausweis G. Bei kürzeren Einsätzen genügt eine Meldung.", refs: [{ label: "Art. 7 Anhang I FZA" }, { label: "Art. 9 Abs. 1bis VFP" }] });
+    }
+  }
+
+  // Vereinigtes Königreich: erworbene Rechte.
+  if (input.nationality === "UK") out.hints.push({ tone: "info", title: "Erworbene Rechte (vor 2021)", text: `${UK_ACQUIRED_RIGHTS_TEXT} Wählen Sie in diesem Fall beim Ausweis «Erworbene Rechte (vor 2021)».` });
+
+  // Schutzstatus S: Begründung der Meldepflicht im Prüfpfad.
+  if (result.headline === "Meldepflicht (Schutzstatus S)" && !out.path.some((p) => p.question === "Meldepflicht")) {
+    out.path.push({ question: "Meldepflicht", answer: "Meldung vor Stellenantritt", consequence: "Die Erwerbstätigkeit ist meldepflichtig, eine Bewilligung ist nicht nötig. Die Behörde prüft die Lohn- und Arbeitsbedingungen.", laienText: "Der Arbeitgeber meldet die Stelle vor Arbeitsbeginn bei der Behörde; danach darf die Person arbeiten.", refs: [{ label: "Art. 75 AsylG" }, { label: "Art. 53 VZAE" }] });
+  }
+
+  // Studierende: Formulierung.
+  if (result.headline === "Nebenerwerb so nicht zulässig") out.permitLabel = "In dieser Form nicht bewilligungsfähig";
+
+  // Meldeverfahren über den Jahreswechsel: Tage pro Kalenderjahr.
+  if (result.headline === "Meldepflicht (Meldeverfahren)" && start && !input.unbefristet && input.endDate) {
+    const end = parseISO(input.endDate);
+    if (end.getUTCFullYear() !== start.getUTCFullYear()) {
+      const yearEnd = Date.UTC(start.getUTCFullYear(), 11, 31);
+      const first = Math.round((yearEnd - start.getTime()) / DAY) + 1;
+      const second = Math.round((end.getTime() - yearEnd) / DAY);
+      out.durationInfo = `${out.durationInfo} · davon ${start.getUTCFullYear()}: ${first} Tage, ${end.getUTCFullYear()}: ${second} Tage (Grenze je Kalenderjahr: 3 Monate bzw. 90 Tage)`;
+    }
+  }
+
+  // Entsendung: Zählweise der Arbeitstage offenlegen.
+  if (input.mode === "entsendung") out.hints.push({ tone: "info", title: "Zählung der Arbeitstage", text: HOLIDAY_NOTE });
+
+  // Empfohlene Fristen: knappe gesetzliche Fristen (bis 7 Tage vor Beginn) erhalten einen Richtwert 4 Wochen vorher.
+  if (start) {
+    for (const d of out.deadlines.filter((x) => !x.indicative)) {
+      const gap = (start.getTime() - parseISO(d.iso).getTime()) / DAY;
+      const recommended = new Date(start.getTime() - 28 * DAY);
+      if (gap >= 0 && gap <= 7 && recommended >= today && !out.deadlines.some((x) => x.label === `Empfohlen: ${d.label}`)) {
+        out.deadlines.push(mkDeadline(`Empfohlen: ${d.label}`, recommended, `${d.basis} · Richtwert`, true));
+      }
+    }
+  }
+  out.deadlines.sort((a, b) => a.iso.localeCompare(b.iso));
+  return out;
 }

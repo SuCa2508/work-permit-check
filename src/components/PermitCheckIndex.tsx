@@ -9,7 +9,7 @@ import { countryOptions, flagOf, nationalityOf, searchCountries, NATIONALITY_INF
 import { GLOSSARY, type GlossaryKey } from "@/lib/glossary";
 import { downloadIcs } from "@/lib/calendar";
 import { evaluateCheck, stepErrors, type PresentedResult, type CheckInput, durationScenarios, type DurationScenario } from "@/lib/checkFlow";
-import { articleUrl, LEGAL_SOURCES, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR } from "@/lib/legalSources";
+import { articleUrl, LEGAL_SOURCES, LEGAL_AS_OF, LEGAL_CHECKED, LEGAL_SCOPE, STELLENMELDEPFLICHT_JAHR } from "@/lib/legalSources";
 import type { ProtocolMetadata } from "@/lib/protocolPdf";
 import { AccountControls } from "@/components/AccountControls";
 import { SaveEntry } from "@/components/SaveEntry";
@@ -81,20 +81,22 @@ const EMPTY: CheckInput = {
   weeklyHours: 10,
   studySixMonths: true,
   vacancyListed: "unklar",
+  regulated: "unklar",
   swissDegree: false,
   qualification: "",
   inlandSearch: "unklar",
   wageOk: "unklar",
 };
 
+// Feste Daten nach dem Rechtsstand, damit die Musterfälle für die Bewertung gleich bleiben.
 const CASES: { title: string; subtitle: string; input: Partial<CheckInput> }[] = [
-  { title: "Pflegefachfrau aus Deutschland", subtitle: "unbefristet, Zuzug nach Zürich", input: { nationality: "EU", country: "DE", mode: "anstellung", residence: "schweiz", unbefristet: true } },
-  { title: "Grenzgänger aus Frankreich", subtitle: "6 Monate, Wohnsitz in Frankreich", input: { nationality: "EU", country: "FR", residence: "ausland", unbefristet: false, startDate: isoIn(20), endDate: isoIn(20 + 182) } },
-  { title: "Saisonnière aus Portugal", subtitle: "2 Monate Gastronomie", input: { nationality: "EU", country: "PT", sector: "gastro", unbefristet: false, startDate: isoIn(10), endDate: isoIn(10 + 60), vacancyListed: "ja" } },
-  { title: "Software-Engineer aus Indien", subtitle: "unbefristet, Wohnsitz Schweiz", input: { nationality: "DRITT", mode: "anstellung", residence: "schweiz", unbefristet: true, startDate: isoIn(90) } },
-  { title: "Monteur aus Österreich", subtitle: "Entsendung 3 Wochen, Baugewerbe", input: { nationality: "EU", country: "AT", mode: "entsendung", sector: "bau", unbefristet: false, startDate: isoIn(14), endDate: isoIn(14 + 18) } },
-  { title: "Person mit Schutzstatus S", subtitle: "Festanstellung Logistik", input: { nationality: "DRITT", permit: "S", unbefristet: true } },
-  { title: "Studentin aus den USA", subtitle: "Ausweis B Ausbildung, 20 Std./Woche", input: { nationality: "DRITT", permit: "B_STUDENT", weeklyHours: 20, unbefristet: true } },
+  { title: "Pflegefachfrau aus Deutschland", subtitle: "unbefristet ab 1.5.2027, Zuzug nach Zürich", input: { nationality: "EU", country: "DE", mode: "anstellung", residence: "schweiz", sector: "pflege", regulated: "ja", unbefristet: true, startDate: "2027-05-03" } },
+  { title: "Grenzgänger aus Frankreich", subtitle: "6 Monate ab Mai 2027, Wohnsitz in Frankreich", input: { nationality: "EU", country: "FR", residence: "ausland", unbefristet: false, startDate: "2027-05-03", endDate: "2027-11-02" } },
+  { title: "Saisonnière aus Portugal", subtitle: "2 Monate Gastronomie, Sommer 2027", input: { nationality: "EU", country: "PT", sector: "gastro", unbefristet: false, startDate: "2027-06-01", endDate: "2027-07-31", vacancyListed: "ja" } },
+  { title: "Software-Engineer aus Indien", subtitle: "unbefristet ab Juli 2027, Wohnsitz Schweiz", input: { nationality: "DRITT", country: "IN", mode: "anstellung", residence: "schweiz", sector: "it", unbefristet: true, startDate: "2027-07-01" } },
+  { title: "Monteur aus Österreich", subtitle: "Entsendung 3 Wochen, Baugewerbe", input: { nationality: "EU", country: "AT", mode: "entsendung", sector: "bau", unbefristet: false, startDate: "2027-05-10", endDate: "2027-05-28" } },
+  { title: "Person mit Schutzstatus S", subtitle: "Festanstellung Logistik ab Mai 2027", input: { nationality: "DRITT", country: "UA", permit: "S", sector: "logistik", unbefristet: true, startDate: "2027-05-03" } },
+  { title: "Studentin aus den USA", subtitle: "Ausweis B Ausbildung, 20 Std./Woche", input: { nationality: "DRITT", country: "US", permit: "B_STUDENT", weeklyHours: 20, unbefristet: true, startDate: "2027-05-03" } },
 ];
 
 const EU_COUNTRIES: [string, string][] = [
@@ -277,13 +279,13 @@ const PERMIT_INFO: Record<Permit, { letter: string; color: string; text: string 
   N: { letter: "N", color: "bg-slate-600 text-white", text: "Asylsuchend, Verfahren läuft" },
 };
 
-function PermitCards({ nationality, value, unknown, onChange }: { nationality: Nationality; value: Permit; unknown: boolean; onChange: (p: Permit, unknown: boolean) => void }) {
+function PermitCards({ nationality, value, unknown, acquired = false, onChange }: { nationality: Nationality; value: Permit; unknown: boolean; acquired?: boolean; onChange: (p: Permit, unknown: boolean, acquired?: boolean) => void }) {
   const options = PERMITS_BY_NAT[nationality];
   return (
     <div className="grid gap-2 sm:grid-cols-2">
       {options.map(([v, label]) => {
         const info = PERMIT_INFO[v];
-        const selected = value === v && !unknown;
+        const selected = value === v && !unknown && !acquired;
         return (
           <button key={v} type="button" aria-pressed={selected} onClick={() => onChange(v, false)} className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition ${selected ? "border-primary bg-primary-soft ring-2 ring-primary/20" : "border-input bg-background hover:border-primary/40 hover:bg-muted/60"}`}>
             <span className={`grid h-9 w-7 shrink-0 place-items-center rounded-md text-sm font-bold shadow-sm ${info.color}`}>{info.letter}</span>
@@ -294,6 +296,15 @@ function PermitCards({ nationality, value, unknown, onChange }: { nationality: N
           </button>
         );
       })}
+      {nationality === "UK" && (
+        <button type="button" aria-pressed={acquired} onClick={() => onChange("keine", false, true)} className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition ${acquired ? "border-primary bg-primary-soft ring-2 ring-primary/20" : "border-input bg-background hover:border-primary/40 hover:bg-muted/60"}`}>
+          <span className="grid h-9 w-7 shrink-0 place-items-center rounded-md bg-indigo-600 text-sm font-bold text-white shadow-sm">UK</span>
+          <span className="min-w-0">
+            <span className={`block text-sm font-medium ${acquired ? "text-primary" : "text-foreground"}`}>Erworbene Rechte (vor 2021)</span>
+            <span className="block text-xs text-muted-foreground">Wohnte oder arbeitete schon vor 2021 in der Schweiz (B, C, G, L)</span>
+          </span>
+        </button>
+      )}
       <button type="button" aria-pressed={unknown} onClick={() => onChange("keine", true)} className={`flex items-start gap-3 rounded-xl border border-dashed px-3 py-2.5 text-left transition ${unknown ? "border-primary bg-primary-soft ring-2 ring-primary/20" : "border-input bg-background hover:border-primary/40 hover:bg-muted/60"}`}>
         <span className="grid h-9 w-7 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold text-muted-foreground">?</span>
         <span className="min-w-0">
@@ -303,6 +314,21 @@ function PermitCards({ nationality, value, unknown, onChange }: { nationality: N
       </button>
     </div>
   );
+}
+
+/** Nur die Erlasse, die im Ergebnis tatsächlich zitiert werden. */
+function citedSources(result: PresentedResult) {
+  const text = [
+    ...result.refs.map((r) => r.label),
+    ...result.path.flatMap((p) => [p.consequence, ...(p.refs ?? []).map((r) => r.label)]),
+    ...result.hints.flatMap((h) => [h.text, ...(h.refs ?? []).map((r) => r.label)]),
+    ...result.sanctionRefs.map((r) => r.label),
+    ...result.deadlines.map((d) => d.basis),
+    result.summary,
+    ...(result.ampel ?? []).flatMap((a) => (a.refs ?? []).map((r) => r.label)),
+  ].join(" ");
+  const cited = LEGAL_SOURCES.filter((s) => new RegExp(`\\b${s.abbr}\\b`).test(text));
+  return cited.length ? cited : LEGAL_SOURCES;
 }
 
 const STEP_OF_QUESTION = (q: string): number | null => {
@@ -506,6 +532,12 @@ export default function Index() {
             <Button variant="ghost" asChild className="px-3 text-muted-foreground hover:text-foreground"><Link to="/rechtsstand">Rechtsstand</Link></Button>
           </nav>
           <div className="col-span-2 min-w-0 sm:contents"><AccountControls /></div>
+          <nav aria-label="Hauptnavigation" className="col-span-2 -mx-1 flex gap-1 overflow-x-auto text-sm md:hidden print:hidden">
+            <Button variant="ghost" size="sm" onClick={() => { reset(); setTimeout(() => scrollTo("check"), 50); }} className="px-2 text-muted-foreground">Prüfen</Button>
+            <Button variant="ghost" size="sm" onClick={() => { reset(); setTimeout(() => scrollTo("cases"), 50); }} className="px-2 text-muted-foreground">Musterfälle</Button>
+            <Button variant="ghost" size="sm" asChild className="px-2 text-muted-foreground"><Link to="/rechtsstand">Rechtsstand</Link></Button>
+            <Button variant="ghost" size="sm" asChild className="px-2 text-muted-foreground"><Link to="/datenschutz">Datenschutz</Link></Button>
+          </nav>
           <Button variant="ghost" onClick={reset} aria-label="Neue Prüfung" title="Neue Prüfung" className="col-start-2 row-start-1 flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted print:hidden">
             <RotateCcw className="h-4 w-4" /> <span className="hidden sm:inline">Neue Prüfung</span>
           </Button>
@@ -556,7 +588,7 @@ export default function Index() {
               {[
                 { Icon: Scale, title: "Mit Rechtsgrundlage", text: "Jede Rechtsfolge mit Artikel und Link auf Fedlex." },
                 { Icon: CalendarClock, title: "Fristen und Checkliste", text: "Was bis wann zu tun ist – für Arbeitgeber und Mitarbeitende." },
-                { Icon: Lock, title: "Daten bleiben im Browser", text: "Die Prüfung läuft lokal, ohne Übertragung der Angaben." },
+                { Icon: Lock, title: "Prüfung läuft lokal", text: "Erst beim Speichern werden Ihre Angaben an Ihr Konto in der Lovable Cloud übertragen." },
               ].map(({ Icon, title, text }) => (
                 <li key={title} className="flex gap-3 rounded-2xl border border-border bg-muted/50 p-4">
                   <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-background shadow-sm"><Icon className="h-4.5 w-4.5 text-primary" /></span>
@@ -655,7 +687,8 @@ export default function Index() {
                     nationality={input.nationality}
                     value={input.permit}
                     unknown={!!input.permitUnknown}
-                    onChange={(permit, unknown) => setInput((p) => ({ ...p, permit, permitUnknown: unknown, permitValidUntil: permit === "keine" ? "" : p.permitValidUntil }))}
+                    acquired={!!input.ukAcquiredRights}
+                    onChange={(permit, unknown, acquired) => setInput((p) => ({ ...p, permit, permitUnknown: unknown, ukAcquiredRights: !!acquired, permitValidUntil: permit === "keine" ? "" : p.permitValidUntil }))}
                   />
                 </Field>
               )}
@@ -796,6 +829,13 @@ export default function Index() {
                   {(["pflege", "it", "industrie", "handel", "logistik", "finanz", "bildung", "landwirtschaft", "verwaltung", "personalverleih", "andere"] as Sector[]).map((s) => <option key={s} value={s}>{SECTOR_LABEL[s]}</option>)}
                 </optgroup>
               </select>
+            </Field>
+            <Field label="Ist der Beruf reglementiert?" hint="Zum Beispiel Pflege, Medizin, Lehrberufe, Elektroinstallation, Anwaltsberuf." help="reglementiert">
+              <Choice<"ja" | "nein" | "unklar">
+                value={input.regulated ?? "unklar"}
+                onChange={(v) => set("regulated", v)}
+                options={[["ja", "Ja"], ["nein", "Nein"], ["unklar", "Weiss nicht"]]}
+              />
             </Field>
             {isPosting ? (
               <p className="text-sm text-muted-foreground">Bei einer Entsendung besetzt der Schweizer Auftraggeber keine Stelle. Die Stellenmeldepflicht ist deshalb nicht zu prüfen.</p>
@@ -974,7 +1014,7 @@ export function ResultView({
   return (
     <div className="min-w-0 space-y-5">
       <p className="inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1 text-xs font-medium text-muted-foreground">
-        <BookOpen className="h-3.5 w-3.5" /> Rechtsstand: {result.legalAsOf ?? (readOnly ? "November 2026 (gespeicherter Originalstand)" : LEGAL_AS_OF)}
+        <BookOpen className="h-3.5 w-3.5" /> Rechtsstand: {result.legalAsOf ?? (readOnly ? "November 2026 (gespeicherter Originalstand)" : LEGAL_AS_OF)}{!readOnly && ` · ${LEGAL_SCOPE.replace(/\.$/, "")} · geprüft am ${LEGAL_CHECKED}`}
       </p>
       {/* Ergebnis-Banner */}
       <div className={`rounded-2xl p-6 ring-1 sm:p-7 ${st.bg} ${st.ring}`}>
@@ -1188,7 +1228,7 @@ export function ResultView({
       {/* Quellen */}
       <Section icon={BookOpen} title="Rechtsquellen">
         <ul className="grid gap-1 text-sm sm:grid-cols-2">
-          {LEGAL_SOURCES.map((s) => (
+          {citedSources(result).map((s) => (
             <li key={s.abbr}>
               {s.url ? (
                 <a href={s.url} target="_blank" rel="noreferrer" className="text-foreground underline-offset-2 hover:underline">

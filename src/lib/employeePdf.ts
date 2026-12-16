@@ -2,9 +2,11 @@ import { jsPDF } from "jspdf";
 import autoTable from "jspdf-autotable";
 import type { PresentedResult } from "./checkFlow";
 import type { CheckInput } from "./permitEngine";
+import { HEALTH_OPTION_TASK } from "./legalSources";
 
 /** Englische Fassungen der Aufgaben für Arbeitnehmende (deutscher Text bleibt massgebend). */
 const TASK_EN: Record<string, string> = {
+  [HEALTH_OPTION_TASK]: "Clarify your health insurance option: cross-border commuters from Germany, France, Italy and Austria can choose to be insured in Switzerland or in their country of residence (usually within 3 months of starting work).",
   "Wöchentliche Rückkehr an den ausländischen Wohnort sicherstellen und dokumentieren.": "Make sure you return to your place of residence abroad at least once a week, and keep proof of it.",
   "Anmeldung bei der Wohngemeinde mit Pass/ID, Arbeitsvertrag und Passfoto.": "Register with your municipality of residence. Bring your passport or ID card, your employment contract and a passport photo.",
   "Erwerbstätigkeit erst nach Erteilung der Bewilligung aufnehmen.": "Do not start working until the permit has been granted.",

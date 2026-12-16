@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, ExternalLink, ShieldCheck, Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { LEGAL_AS_OF, LEGAL_SOURCES, CHANGELOG } from "@/lib/legalSources";
+import { LEGAL_AS_OF, LEGAL_SOURCES, CHANGELOG, LEGAL_CHECKED, LEGAL_SCOPE } from "@/lib/legalSources";
 
 export const Route = createFileRoute("/rechtsstand")({
   head: () => ({ meta: [{ title: "Rechtsstand und Quellen – Melde- und Bewilligungscheck" }, { name: "description", content: "Rechtsstand, Fedlex-Quellen und Änderungsprotokoll der Bewilligungs- und Meldepflicht-Ersteinschätzung." }, { property: "og:title", content: "Rechtsstand und Quellen – Melde- und Bewilligungscheck" }, { property: "og:description", content: "Verwendete Erlasse, SR-Nummern und dokumentierte Änderungen." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
@@ -13,6 +13,7 @@ function LegalPage() {
     <Button variant="link" asChild className="mb-4 px-0"><Link to="/"><ArrowLeft /> Zurück</Link></Button>
     <h1 className="text-2xl font-bold">Rechtsstand und Quellen</h1>
     <p className="mt-3 font-semibold">Rechtsstand: {LEGAL_AS_OF}</p>
+    <p className="mt-1 text-sm">{LEGAL_SCOPE} Zuletzt geprüft am {LEGAL_CHECKED}.</p>
     <p className="mt-1 text-muted-foreground">Kantonale Praxis und Einzelfall vorbehalten</p>
     <section className="mt-8"><h2 className="mb-3 text-lg font-semibold">Verwendete Erlasse</h2>
       <table className="w-full table-fixed border-collapse text-left text-sm"><thead><tr className="border-b border-border"><th className="w-16 py-3">Erlass</th><th className="py-3">Titel / SR-Nummer</th><th className="w-14 py-3"><span className="sr-only">Fedlex</span></th></tr></thead><tbody>{LEGAL_SOURCES.map(s => <tr key={s.abbr} className="border-b border-border"><th scope="row" className="align-top py-3">{s.abbr}</th><td className="break-words py-3 pr-2">{s.title}<span className="mt-1 block text-muted-foreground">SR {s.sr}</span></td><td className="align-top py-3"><Button variant="ghost" size="icon" asChild><a href={s.url} target="_blank" rel="noopener noreferrer" aria-label={`${s.abbr} auf Fedlex`} title={`${s.abbr} auf Fedlex`}><ExternalLink /></a></Button></td></tr>)}</tbody></table>

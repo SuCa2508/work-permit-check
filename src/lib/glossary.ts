@@ -11,6 +11,7 @@ export const GLOSSARY = {
   inlaendervorrang: "Drittstaatsangehörige dürfen nur angestellt werden, wenn in der Schweiz und im EU/EFTA-Raum keine geeignete Person gefunden wurde. Der Arbeitgeber muss die Suche belegen.",
   lohn: "Lohn und Arbeitsbedingungen müssen den orts-, berufs- und branchenüblichen Bedingungen entsprechen, damit keine Lohnunterbietung entsteht.",
   qualifikation: "Drittstaatsangehörige werden grundsätzlich nur als Führungskräfte, Spezialist:innen oder andere qualifizierte Arbeitskräfte zugelassen.",
+  reglementiert: "Für reglementierte Berufe braucht es zusätzlich zur ausländerrechtlichen Bewilligung oft eine Anerkennung des Diploms und eine kantonale Berufsausübungsbewilligung.",
   gueltigBis: "Das Ablaufdatum steht auf der Vorderseite des Ausweises. Die Verlängerung muss rechtzeitig vor Ablauf beantragt werden.",
 } as const;
 export type GlossaryKey = keyof typeof GLOSSARY;

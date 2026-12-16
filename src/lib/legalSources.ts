@@ -29,6 +29,9 @@ export function articleUrl(label: string): string | undefined {
   const law = label.match(/\b(FZA|AIG|VZAE|VFP|AsylG|EntsG|EntsV|AVG|AVV|DBG|DSG)\b/)?.[1];
   const art = label.match(/Art\.\s*(\d+)\s*([a-z]+)?\b/);
   if (!law || !FEDLEX[law]) return undefined;
+  // Artikel in Anhängen (z. B. «Art. 6 Anhang I FZA») tragen dieselbe Nummer wie Artikel des Haupttextes.
+  // Damit der Link nicht auf den falschen Artikel führt, öffnet er den Erlass ohne Sprungmarke.
+  if (/\bAnh(ang|\.)/i.test(label)) return FEDLEX[law];
   return FEDLEX[law] + (art ? `#art_${art[1]}${art[2] ? `_${art[2]}` : ""}` : "");
 }
 
@@ -52,6 +55,16 @@ export const SECTOR_HINTS: Record<string, { title: string; text: string; refs: {
   landwirtschaft: { title: "Landwirtschaft", text: "Für Arbeitskräfte in der Landwirtschaft gelten kantonale Normalarbeitsverträge mit Mindestlöhnen und Arbeitszeiten. Diese sind bei Lohn- und Arbeitsbedingungen zu berücksichtigen (Art. 22 AIG).", refs: [{ label: "Art. 22 AIG" }] },
   personalverleih: { title: "Personalverleih", text: "Verleiher brauchen eine Betriebsbewilligung und müssen den GAV Personalverleih einhalten (Art. 12 und 20 AVG).", refs: [{ label: "Art. 12 AVG" }, { label: "Art. 20 AVG" }] },
 };
+export const LEGAL_CHECKED = "16. Dezember 2026";
+export const LEGAL_SCOPE = "Gilt für Stellenantritte ab dem 1. Januar 2027.";
+export const SOCIAL_SECURITY_TELEWORK = "Arbeitet die Person teilweise im Homeoffice im Wohnsitzstaat, bleibt sie bei weniger als 50 % Telearbeit in der Schweiz sozialversichert, wenn der Wohnsitzstaat die multilaterale Rahmenvereinbarung unterzeichnet hat (u. a. Deutschland, Österreich, Frankreich, Italien, Liechtenstein; seit 1. Juli 2023). Dafür braucht es eine A1-Bescheinigung auf Antrag. Steuerlich gelten eigene Regeln, mit Frankreich zum Beispiel bis 40 % Homeoffice.";
+export const HEALTH_OPTION_TASK = "Optionsrecht bei der Krankenversicherung klären: Grenzgänger:innen aus Deutschland, Frankreich, Italien und Österreich können wählen, ob sie in der Schweiz oder im Wohnsitzstaat versichert sind (in der Regel innert 3 Monaten nach Stellenantritt).";
+export const RAV_TASK_REPORT = "Offene Stelle vor jeder Ausschreibung dem RAV melden (Job-Room, Stellenmeldepflicht).";
+export const RAV_TASK_WAIT = "5 Arbeitstage ab Publikation im Job-Room abwarten, bevor die Stelle anderweitig ausgeschrieben wird; vorgeschlagene Dossiers des RAV prüfen.";
+export const REGULATED_TEXT = "Für reglementierte Berufe braucht es oft eine Anerkennung des ausländischen Diploms (z. B. SRK für Pflege, MEBEKO für Medizinalberufe, EDK für Lehrpersonen, SBFI für viele Berufe) und je nach Kanton eine Berufsausübungsbewilligung. Die ausländerrechtliche Bewilligung ersetzt diese nicht.";
+export const REGULATED_TASK = "Anerkennung des ausländischen Diploms und eine allfällige kantonale Berufsausübungsbewilligung vor Stellenantritt klären.";
+export const UK_ACQUIRED_RIGHTS_TEXT = "Britische Staatsangehörige, die bereits vor dem 1. Januar 2021 in der Schweiz wohnten oder als Grenzgänger:in arbeiteten, behalten ihre Rechte nach dem Abkommen über die Rechte der Bürgerinnen und Bürger. Für diese Fälle gelten weiterhin Regeln wie für EU/EFTA-Staatsangehörige.";
+export const HOLIDAY_NOTE = "Gezählt werden Arbeitstage ohne Wochenenden und ohne die in allen Kantonen geltenden Feiertage 1. Januar, 1. August und 25. Dezember. Kantonale Feiertage können abweichen.";
 export const CROSS_BORDER_TAX_OTHER = "Quellensteuer nach Art. 91 DBG; Regeln des Doppelbesteuerungsabkommens prüfen.";
 export const CHANGELOG = [
   { date: "02.12.2026", change: "Quellenführung und Rechtsstand eingeführt", rule: "Alle Rechtsquellen und Prüfprotokolle" },
@@ -67,5 +80,11 @@ export const CHANGELOG = [
   { date: "15.12.2026", change: "Quellensteuer bei Grenzgänger:innen nach Wohnsitzstaat", rule: "Art. 83 und 91 DBG" },
   { date: "15.12.2026", change: "Ergebnis «Individuelle Abklärung nötig» und Plausibilitätsprüfung der Daten", rule: "Alle Fälle" },
   { date: "15.12.2026", change: "Personalverleih: Verleih aus dem Ausland nicht zulässig, Drittstaat zur Abklärung", rule: "Art. 12 AVG" },
-  { date: "15.12.2026", change: "Rechtsgrundlagen im Prüfpfad direkt sichtbar", rule: "Alle Ergebnisse" }
+  { date: "15.12.2026", change: "Rechtsgrundlagen im Prüfpfad direkt sichtbar", rule: "Alle Ergebnisse" },
+  { date: "16.12.2026", change: "Datenschutz: Hinweis präzisiert, Datenschutzseite ergänzt", rule: "Startseite, Footer, /datenschutz" },
+  { date: "16.12.2026", change: "Stellenmeldepflicht: RAV-Meldung und Sperrfrist in Checkliste und Fristen", rule: "Art. 21a AIG; Art. 53a ff. AVV" },
+  { date: "16.12.2026", change: "Links auf Anhang I FZA führen zum Abkommen statt zum gleich nummerierten Artikel", rule: "Fedlex-Links" },
+  { date: "16.12.2026", change: "Arbeitstage ohne gesamtschweizerische Feiertage gezählt", rule: "Entsendung, 90-Tage-Regel" },
+  { date: "16.12.2026", change: "Reglementierte Berufe, Homeoffice und Krankenversicherung bei Grenzgänger:innen, erworbene Rechte UK", rule: "Hinweise und Checkliste" },
+  { date: "16.12.2026", change: "Prüfpfad ergänzt (Dauer bei Grenzgänger:innen, Meldepflicht bei Status S), empfohlene Fristen als Richtwert", rule: "Art. 7 Anhang I FZA; Art. 53 VZAE" },
 ];

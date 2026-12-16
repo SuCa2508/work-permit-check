@@ -186,7 +186,10 @@ export function workdaysByYear(a: Date, b: Date): Record<number, number> {
   const out: Record<number, number> = {};
   for (let d = a; d <= b; d = addDays(d, 1)) {
     const wd = d.getUTCDay();
-    if (wd !== 0 && wd !== 6) out[d.getUTCFullYear()] = (out[d.getUTCFullYear()] ?? 0) + 1;
+    const md = `${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
+    // Gesamtschweizerische Feiertage (Neujahr, Bundesfeier, Weihnachten); kantonale Feiertage werden nicht abgezogen.
+    const holiday = md === "1-1" || md === "8-1" || md === "12-25";
+    if (wd !== 0 && wd !== 6 && !holiday) out[d.getUTCFullYear()] = (out[d.getUTCFullYear()] ?? 0) + 1;
   }
   return out;
 }
