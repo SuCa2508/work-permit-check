@@ -1,9 +1,14 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { LegalText } from "@/components/LegalText";
 import { ProtocolExport } from "@/components/ProtocolExport";
-import { evaluateCheck, stepErrors, type PresentedResult, type CheckInput } from "@/lib/checkFlow";
+import { EmployeeExport } from "@/components/EmployeeExport";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { countryOptions, flagOf, nationalityOf, searchCountries, NATIONALITY_INFO, type CountryOption } from "@/lib/countries";
+import { GLOSSARY, type GlossaryKey } from "@/lib/glossary";
+import { downloadIcs } from "@/lib/calendar";
+import { evaluateCheck, stepErrors, type PresentedResult, type CheckInput, durationScenarios, type DurationScenario } from "@/lib/checkFlow";
 import { articleUrl, LEGAL_SOURCES, LEGAL_AS_OF, STELLENMELDEPFLICHT_JAHR } from "@/lib/legalSources";
 import type { ProtocolMetadata } from "@/lib/protocolPdf";
 import { AccountControls } from "@/components/AccountControls";
@@ -27,6 +32,13 @@ import {
   XCircle,
   Lock,
   HelpCircle,
+  Search,
+  CalendarPlus,
+  Pencil,
+  Users,
+  X,
+  History,
+  Sparkle,
 } from "lucide-react";
 import {
   CheckResult,
@@ -144,10 +156,23 @@ const daysUntil = (ddmmyyyy: string) => {
 /* Kleine UI-Bausteine                                                  */
 /* ------------------------------------------------------------------ */
 
-function Field({ label, hint, children, error }: { label: string; hint?: string; children: ReactNode; error?: string }) {
+function HelpTip({ k, label }: { k: GlossaryKey; label?: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button type="button" onClick={(e) => e.stopPropagation()} aria-label={`Erklärung${label ? " zu " + label : ""}`} className="ml-1 inline-grid h-5 w-5 translate-y-[3px] place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 print:hidden">
+          <HelpCircle className="h-4 w-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent className="w-72 text-sm leading-relaxed" side="top" align="start">{GLOSSARY[k]}</PopoverContent>
+    </Popover>
+  );
+}
+
+function Field({ label, hint, children, error, help }: { label: string; hint?: string; children: ReactNode; error?: string; help?: GlossaryKey }) {
   return (
     <label className="block">
-      <span className="text-sm font-semibold text-foreground">{label}</span>
+      <span className="text-sm font-semibold text-foreground">{label}{help && <HelpTip k={help} label={label} />}</span>
       {hint && <span className="mt-0.5 block text-xs text-muted-foreground"><LegalText text={hint} /></span>}
       <div className={`mt-1.5 ${error ? "rounded-md ring-1 ring-destructive [&_input]:border-destructive [&_select]:border-destructive" : ""}`}>{children}</div>
       {error && <span role="alert" className="mt-1 block text-xs text-destructive">{error}</span>}
@@ -177,6 +202,115 @@ function Choice<T extends string>({ value, onChange, options }: { value: T; onCh
     </div>
   );
 }
+
+function CountrySearch({ code, nationality, onSelect }: { code: string; nationality: Nationality; onSelect: (c: CountryOption) => void }) {
+  const selected = useMemo(() => countryOptions().find((c) => c.code === code), [code]);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(!selected);
+  const [active, setActive] = useState(0);
+  const results = useMemo(() => searchCountries(query), [query]);
+  const choose = (c: CountryOption) => { onSelect(c); setQuery(""); setOpen(false); };
+  if (!open && (selected || nationality !== "EU")) {
+    const info = NATIONALITY_INFO[nationality];
+    return (
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/30 bg-primary-soft/60 px-4 py-3">
+        <span className="text-2xl leading-none" aria-hidden>{selected?.flag ?? "🌐"}</span>
+        <div className="min-w-0 flex-1">
+          <p className="text-sm font-semibold text-foreground">{selected?.name ?? info.label}</p>
+          <p className="text-xs text-muted-foreground"><span className="font-semibold text-primary">{info.label}</span> · {info.text}</p>
+        </div>
+        <Button type="button" variant="outline" size="sm" onClick={() => setOpen(true)} className="rounded-lg"><Pencil className="h-3.5 w-3.5" /> Ändern</Button>
+      </div>
+    );
+  }
+  return (
+    <div className="relative">
+      <Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+      <input
+        autoFocus={!!selected}
+        role="combobox"
+        aria-expanded={results.length > 0}
+        aria-controls="country-list"
+        aria-autocomplete="list"
+        aria-label="Staatsangehörigkeit suchen"
+        placeholder="Land eingeben, z. B. Portugal, Indien, Deutschland …"
+        className={`${inputCls} pl-9`}
+        value={query}
+        onChange={(e) => { setQuery(e.target.value); setActive(0); }}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, results.length - 1)); }
+          else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
+          else if (e.key === "Enter" && results[active]) { e.preventDefault(); choose(results[active]); }
+          else if (e.key === "Escape" && selected) { setOpen(false); }
+        }}
+      />
+      {selected && <button type="button" aria-label="Suche schliessen" onClick={() => setOpen(false)} className="absolute right-2 top-2 rounded-md p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
+      {results.length > 0 && (
+        <ul id="country-list" role="listbox" className="absolute z-20 mt-1 max-h-72 w-full overflow-auto rounded-xl border border-border bg-background p-1 shadow-lg">
+          {results.map((c, k) => (
+            <li key={c.code} role="option" aria-selected={k === active}>
+              <button type="button" onMouseEnter={() => setActive(k)} onClick={() => choose(c)} className={`flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-sm ${k === active ? "bg-muted" : ""}`}>
+                <span className="text-lg leading-none" aria-hidden>{c.flag}</span>
+                <span className="flex-1 font-medium text-foreground">{c.name}</span>
+                <span className="text-xs text-muted-foreground">{NATIONALITY_INFO[c.nationality].label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {query.trim() && results.length === 0 && <p className="mt-1.5 text-xs text-muted-foreground">Kein Staat gefunden. Prüfen Sie die Schreibweise oder wählen Sie die Kategorie direkt.</p>}
+    </div>
+  );
+}
+
+const PERMIT_INFO: Record<Permit, { letter: string; color: string; text: string }> = {
+  keine: { letter: "–", color: "bg-muted text-muted-foreground", text: "Neuzuzug oder neue Anstellung ohne Schweizer Ausweis" },
+  C: { letter: "C", color: "bg-emerald-600 text-white", text: "Niederlassung: darf ohne Bewilligung arbeiten" },
+  B_EU: { letter: "B", color: "bg-sky-600 text-white", text: "Aufenthalt EU/EFTA, in der Regel 5 Jahre gültig" },
+  L_EU: { letter: "L", color: "bg-violet-600 text-white", text: "Kurzaufenthalt EU/EFTA, bis 1 Jahr" },
+  G_EU: { letter: "G", color: "bg-amber-600 text-white", text: "Grenzgänger:in, wohnt im Ausland" },
+  B_DRITT: { letter: "B", color: "bg-sky-600 text-white", text: "Aufenthalt zur Erwerbstätigkeit oder im Familiennachzug" },
+  B_STUDENT: { letter: "B", color: "bg-sky-600 text-white", text: "Aufenthalt zur Ausbildung, Nebenerwerb nur beschränkt" },
+  B_FL: { letter: "B", color: "bg-sky-600 text-white", text: "Anerkannte:r Flüchtling" },
+  F: { letter: "F", color: "bg-orange-600 text-white", text: "Vorläufig aufgenommen" },
+  S: { letter: "S", color: "bg-rose-600 text-white", text: "Schutzstatus S" },
+  N: { letter: "N", color: "bg-slate-600 text-white", text: "Asylsuchend, Verfahren läuft" },
+};
+
+function PermitCards({ nationality, value, unknown, onChange }: { nationality: Nationality; value: Permit; unknown: boolean; onChange: (p: Permit, unknown: boolean) => void }) {
+  const options = PERMITS_BY_NAT[nationality];
+  return (
+    <div className="grid gap-2 sm:grid-cols-2">
+      {options.map(([v, label]) => {
+        const info = PERMIT_INFO[v];
+        const selected = value === v && !unknown;
+        return (
+          <button key={v} type="button" aria-pressed={selected} onClick={() => onChange(v, false)} className={`flex items-start gap-3 rounded-xl border px-3 py-2.5 text-left transition ${selected ? "border-primary bg-primary-soft ring-2 ring-primary/20" : "border-input bg-background hover:border-primary/40 hover:bg-muted/60"}`}>
+            <span className={`grid h-9 w-7 shrink-0 place-items-center rounded-md text-sm font-bold shadow-sm ${info.color}`}>{info.letter}</span>
+            <span className="min-w-0">
+              <span className={`block text-sm font-medium ${selected ? "text-primary" : "text-foreground"}`}>{v === "keine" ? "Kein Ausweis" : label}</span>
+              <span className="block text-xs text-muted-foreground">{info.text}</span>
+            </span>
+          </button>
+        );
+      })}
+      <button type="button" aria-pressed={unknown} onClick={() => onChange("keine", true)} className={`flex items-start gap-3 rounded-xl border border-dashed px-3 py-2.5 text-left transition ${unknown ? "border-primary bg-primary-soft ring-2 ring-primary/20" : "border-input bg-background hover:border-primary/40 hover:bg-muted/60"}`}>
+        <span className="grid h-9 w-7 shrink-0 place-items-center rounded-md bg-muted text-sm font-bold text-muted-foreground">?</span>
+        <span className="min-w-0">
+          <span className={`block text-sm font-medium ${unknown ? "text-primary" : "text-foreground"}`}>Weiss nicht</span>
+          <span className="block text-xs text-muted-foreground">Das Tool rechnet vorsichtig mit «kein Ausweis»</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+const STEP_OF_QUESTION = (q: string): number | null => {
+  if (/Staatsangehörigkeit|Vorhandene|Ausweis|Bewilligung$/i.test(q)) return 0;
+  if (/Tätigkeit|Dauer|Einsatz|Wohnsitz|Nebenerwerb|Personalverleih|Grenzzone|Kanton/i.test(q)) return 1;
+  if (/Stellenmeldepflicht|Branche|Zulassung|Qualifikation|Inländervorrang|Lohn/i.test(q)) return 2;
+  return null;
+};
 
 function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
@@ -223,12 +357,17 @@ function Section({ icon: Icon, title, children }: { icon: typeof Check; title: s
 
 const STEPS = ["Person", "Einsatz", "Stelle", "Ergebnis"];
 
+const DRAFT_KEY = "mbc-entwurf-v1";
+function clearDraft() { try { window.localStorage.removeItem(DRAFT_KEY); } catch { /* ignorieren */ } }
+
 export default function Index() {
   const [input, setInput] = useState<CheckInput>(EMPTY);
   const [step, setStep] = useState(0);
   const [done, setDone] = useState<Record<string, boolean>>({});
   const [copied, setCopied] = useState(false);
   const [attempted, setAttempted] = useState(false);
+  const [pickCategory, setPickCategory] = useState(false);
+  const [draftRestored, setDraftRestored] = useState(false);
 
   const set = <K extends keyof CheckInput>(k: K, v: CheckInput[K]) => setInput((p) => ({ ...p, [k]: v }));
   const [protocol, setProtocol] = useState<ProtocolMetadata | undefined>();
@@ -251,6 +390,27 @@ export default function Index() {
   const preview = useMemo(() => step === 2 ? evaluateCheck(input) : null, [step, input]);
   const showAmpelQuestions = !!preview?.ampel && preview.status === "bewilligung";
 
+  // Entwurf im eigenen Browser merken (nur Schritte 1–3, nichts verlässt das Gerät).
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DRAFT_KEY);
+      if (!raw) return;
+      const draft = JSON.parse(raw) as { input?: CheckInput; step?: number; savedAt?: number };
+      if (!draft.input || typeof draft.step !== "number" || draft.step > 2 || Date.now() - (draft.savedAt ?? 0) > 30 * 86_400_000) { window.localStorage.removeItem(DRAFT_KEY); return; }
+      setInput({ ...EMPTY, ...draft.input });
+      setStep(draft.step);
+      setDraftRestored(true);
+    } catch { /* Speicher nicht verfügbar */ }
+  }, []);
+  useEffect(() => {
+    try {
+      if (step > 2 || JSON.stringify(input) === JSON.stringify(EMPTY)) { if (step > 2) window.localStorage.removeItem(DRAFT_KEY); return; }
+      window.localStorage.setItem(DRAFT_KEY, JSON.stringify({ input, step, savedAt: Date.now() }));
+    } catch { /* Speicher nicht verfügbar */ }
+  }, [input, step]);
+  const scenarios = useMemo(() => (step === 3 ? durationScenarios(input) : []), [step, input]);
+  const editStep = (target: number) => { setAttempted(false); setStep(target); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
   const casePreviews = useMemo(() => CASES.map((c) => evaluateCheck({ ...EMPTY, ...c.input, residenceCountry: c.input.residence === "ausland" ? c.input.country ?? "" : "" })), []);
   const scrollTo = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" });
   const next = () => {
@@ -260,6 +420,8 @@ export default function Index() {
   };
 
   const loadCase = (c: (typeof CASES)[number]) => {
+    clearDraft();
+    setDraftRestored(false);
     setInput({ ...EMPTY, ...c.input, residenceCountry: c.input.residence === "ausland" ? c.input.country ?? "" : "" });
     setDone({});
     setCaseTitle(c.title);
@@ -272,6 +434,9 @@ export default function Index() {
     setCaseTitle("");
     setProtocol(undefined);
     setAttempted(false);
+    setDraftRestored(false);
+    setPickCategory(false);
+    clearDraft();
     setStep(0);
   };
 
@@ -411,6 +576,13 @@ export default function Index() {
 
         {/* Stepper */}
         <div id="check" className="scroll-mt-24" />
+        {draftRestored && step < 3 && (
+          <div role="status" className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-info/30 bg-info-soft px-4 py-3 text-sm print:hidden">
+            <History className="h-4 w-4 text-info" />
+            <span className="flex-1 text-foreground">Ihre letzten Angaben wurden wiederhergestellt. Sie sind nur in diesem Browser gespeichert.</span>
+            <Button type="button" variant="outline" size="sm" className="rounded-lg" onClick={reset}>Verwerfen und neu beginnen</Button>
+          </div>
+        )}
         <div className="mb-6 sm:hidden print:hidden">
           <div className="flex items-center justify-between text-sm">
             <span className="font-semibold text-foreground">Schritt {step + 1} von {STEPS.length}</span>
@@ -441,34 +613,55 @@ export default function Index() {
           <div>
             <div className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm sm:p-8">
               <h2 className="text-xl font-semibold tracking-tight">Wer soll in der Schweiz arbeiten?</h2>
-              <Field label="Staatsangehörigkeit">
-                <Choice<Nationality>
-                  value={input.nationality}
-                  onChange={(v) => { setInput((p) => ({ ...p, nationality: v, permit: "keine", country: "", vacancyListed: "nein" })); if (v === "CH") finish(); }}
-                  options={[
-                    ["CH", "Schweiz"],
-                    ["EU", "EU/EFTA", "inkl. Island, Liechtenstein, Norwegen"],
-                    ["UK", "Vereinigtes Königreich"],
-                    ["DRITT", "Drittstaat", "alle übrigen Staaten"],
-                  ]}
-                />
+              <Field label="Staatsangehörigkeit" help="staatsangehoerigkeit" error={errorsByField.country}>
+                {pickCategory ? (
+                  <div className="space-y-2">
+                    <Choice<Nationality>
+                      value={input.nationality}
+                      onChange={(v) => { setInput((p) => ({ ...p, nationality: v, permit: "keine", permitUnknown: false, permitValidUntil: "", country: "", vacancyListed: "nein" })); if (v === "CH") finish(); }}
+                      options={[
+                        ["CH", "Schweiz"],
+                        ["EU", "EU/EFTA", "inkl. Island, Liechtenstein, Norwegen"],
+                        ["UK", "Vereinigtes Königreich"],
+                        ["DRITT", "Drittstaat", "alle übrigen Staaten"],
+                      ]}
+                    />
+                    {input.nationality === "EU" && (
+                      <select aria-label="EU/EFTA-Staat" className={inputCls} value={input.country} onChange={(e) => set("country", e.target.value)}>
+                        {EU_COUNTRIES.map(([c, n]) => <option key={c} value={c}>{n}</option>)}
+                      </select>
+                    )}
+                    <button type="button" onClick={() => setPickCategory(false)} className="text-xs font-medium text-primary hover:underline">Zurück zur Suche nach Land</button>
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    <CountrySearch
+                      key={`${input.nationality}-${input.country}`}
+                      code={input.country}
+                      nationality={input.nationality}
+                      onSelect={(c) => {
+                        const nat = nationalityOf(c.code);
+                        setInput((p) => ({ ...p, nationality: nat, country: c.code, ...(p.nationality !== nat ? { permit: "keine" as Permit, permitUnknown: false, permitValidUntil: "", vacancyListed: "nein" as const } : {}) }));
+                        if (nat === "CH") finish();
+                      }}
+                    />
+                    <button type="button" onClick={() => setPickCategory(true)} className="text-xs font-medium text-primary hover:underline">Land unbekannt? Kategorie direkt wählen</button>
+                  </div>
+                )}
               </Field>
-              {input.nationality === "EU" && (
-                <Field label="Staat" hint="EU/EFTA-Staat auswählen." error={errorsByField.country}>
-                  <select className={inputCls} value={input.country} onChange={(e) => set("country", e.target.value)}>
-                    {EU_COUNTRIES.map(([c, n]) => (
-                      <option key={c} value={c}>{n}</option>
-                    ))}
-                  </select>
+              {input.nationality !== "CH" && (
+                <Field label="Welchen Schweizer Ausweis hat die Person heute?" help="ausweis">
+                  <PermitCards
+                    nationality={input.nationality}
+                    value={input.permit}
+                    unknown={!!input.permitUnknown}
+                    onChange={(permit, unknown) => setInput((p) => ({ ...p, permit, permitUnknown: unknown, permitValidUntil: permit === "keine" ? "" : p.permitValidUntil }))}
+                  />
                 </Field>
               )}
-              {input.nationality !== "CH" && (
-                <Field label="Besitzt die Person bereits einen Schweizer Ausländerausweis?">
-                  <select className={inputCls} value={input.permit} onChange={(e) => set("permit", e.target.value as Permit)}>
-                    {PERMITS_BY_NAT[input.nationality].map(([v, l]) => (
-                      <option key={v} value={v}>{l}</option>
-                    ))}
-                  </select>
+              {input.nationality !== "CH" && input.permit !== "keine" && (
+                <Field label="Ausweis gültig bis (optional)" hint="Für eine Erinnerung an die Verlängerung und eine Warnung, falls der Ausweis während der Anstellung abläuft." help="gueltigBis">
+                  <input type="date" className={inputCls} value={input.permitValidUntil ?? ""} onChange={(e) => set("permitValidUntil", e.target.value)} />
                 </Field>
               )}
             </div>
@@ -481,7 +674,7 @@ export default function Index() {
           <div className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm sm:p-8">
             <h2 className="text-xl font-semibold tracking-tight">Angaben zum Einsatz</h2>
             {showMode && (
-              <Field label="Art des Einsatzes">
+              <Field label="Art des Einsatzes" help="entsendung">
                 <Choice
                   value={input.mode}
                   onChange={(v) => set("mode", v)}
@@ -493,7 +686,7 @@ export default function Index() {
               </Field>
             )}
             {!isPosting && input.nationality !== "CH" && (
-              <Field label="Erfolgt der Einsatz über einen Personalverleiher?" hint="Temporärarbeit über eine Verleihfirma (Art. 12 AVG).">
+              <Field label="Erfolgt der Einsatz über einen Personalverleiher?" hint="Temporärarbeit über eine Verleihfirma (Art. 12 AVG)." help="personalverleih">
                 <Choice
                   value={input.staffing ?? "nein"}
                   onChange={(v) => set("staffing", v)}
@@ -506,7 +699,7 @@ export default function Index() {
               </Field>
             )}
             {!isPosting && (
-              <Field label="Wohnsitz während der Tätigkeit">
+              <Field label="Wohnsitz während der Tätigkeit" help="wohnsitz">
                 <Choice
                   value={input.residence}
                   onChange={(v) => set("residence", v)}
@@ -541,7 +734,7 @@ export default function Index() {
             </div>
             {isPosting && (
               <div className="space-y-3 rounded-lg bg-muted p-4">
-                <Field label="Im laufenden Kalenderjahr bereits beanspruchte Einsatztage in der Schweiz" error={errorsByField.usedDays}>
+                <Field label="Im laufenden Kalenderjahr bereits beanspruchte Einsatztage in der Schweiz" error={errorsByField.usedDays} help="einsatztage">
                   <input type="number" required aria-invalid={!!errorsByField.usedDays} min={0} max={366} className={inputCls} value={Number.isFinite(input.usedDays) ? input.usedDays : ""} onChange={(e) => set("usedDays", e.target.value === "" ? NaN : Number(e.target.value))} />
                 </Field>
                 {input.nationality !== "EU" && (
@@ -594,7 +787,7 @@ export default function Index() {
         {step === 2 && (
           <div className="space-y-6 rounded-2xl border border-border bg-background p-6 shadow-sm sm:p-8">
             <h2 className="text-xl font-semibold tracking-tight">Angaben zur Stelle</h2>
-            <Field label="Branche" hint="Für einige Branchen gelten verschärfte Regeln (Entsendung, 8-Tage-Regel).">
+            <Field label="Branche" hint="Für einige Branchen gelten verschärfte Regeln (Entsendung, 8-Tage-Regel)." help="branche">
               <select className={inputCls} value={input.sector} onChange={(e) => set("sector", e.target.value as Sector)}>
                 <optgroup label="Branchen mit besonderen Regeln (Entsendung, GAV)">
                   {(["bau", "garten", "gastro", "reinigung", "sicherheit", "reisende", "erotik"] as Sector[]).map((s) => <option key={s} value={s}>{SECTOR_LABEL[s]}</option>)}
@@ -607,7 +800,7 @@ export default function Index() {
             {isPosting ? (
               <p className="text-sm text-muted-foreground">Bei einer Entsendung besetzt der Schweizer Auftraggeber keine Stelle. Die Stellenmeldepflicht ist deshalb nicht zu prüfen.</p>
             ) : (
-              <Field label="Gehört die Berufsart zur Liste der meldepflichtigen Berufsarten?" hint={`Stellenmeldepflicht ${STELLENMELDEPFLICHT_JAHR}: Art. 21a AIG und Art. 53a ff. AVV.`}>
+              <Field help="stellenmeldepflicht" label="Gehört die Berufsart zur Liste der meldepflichtigen Berufsarten?" hint={`Stellenmeldepflicht ${STELLENMELDEPFLICHT_JAHR}: Art. 21a AIG und Art. 53a ff. AVV.`}>
                 <Choice
                   value={input.vacancyListed}
                   onChange={(v) => set("vacancyListed", v)}
@@ -630,7 +823,7 @@ export default function Index() {
                     options={[["ja", "Ja"], ["nein", "Nein"]]}
                   />
                 </Field>
-                <Field label="Qualifikation?" error={errorsByField.qualification}>
+                <Field label="Qualifikation?" error={errorsByField.qualification} help="qualifikation">
                   <Choice<Qualification>
                     value={input.qualification ?? ""}
                     onChange={(v) => set("qualification", v)}
@@ -641,14 +834,14 @@ export default function Index() {
                     ]}
                   />
                 </Field>
-                <Field label="Wurde die Stelle in der Schweiz und im EU/EFTA-Raum ausgeschrieben, dem RAV gemeldet und keine geeignete Person gefunden?">
+                <Field help="inlaendervorrang" label="Wurde die Stelle in der Schweiz und im EU/EFTA-Raum ausgeschrieben, dem RAV gemeldet und keine geeignete Person gefunden?">
                   <Choice
                     value={input.inlandSearch ?? "unklar"}
                     onChange={(v) => set("inlandSearch", v)}
                     options={[["ja", "Ja"], ["nein", "Nein"], ["unklar", "Weiss nicht"]]}
                   />
                 </Field>
-                <Field label="Entsprechen Lohn und Arbeitsbedingungen den orts-, berufs- und branchenüblichen Bedingungen?">
+                <Field help="lohn" label="Entsprechen Lohn und Arbeitsbedingungen den orts-, berufs- und branchenüblichen Bedingungen?">
                   <Choice
                     value={input.wageOk ?? "unklar"}
                     onChange={(v) => set("wageOk", v)}
@@ -673,7 +866,7 @@ export default function Index() {
         )}
 
         {/* Schritt 4: Ergebnis */}
-        {step === 3 && result && <><SaveEntry key={JSON.stringify(input)} input={input} result={{ ...result, protocol }} done={done} title={caseTitle} onTitleChange={setCaseTitle} /><ResultView result={result} input={input} title={caseTitle} metadata={protocol} checkedAt={checkedAt} done={done} setDone={setDone} onPrint={() => window.print()} onCopy={copyProtocol} copied={copied} /></>}
+        {step === 3 && result && <><SaveEntry key={JSON.stringify(input)} input={input} result={{ ...result, protocol }} done={done} title={caseTitle} onTitleChange={setCaseTitle} /><ResultView result={result} input={input} onEdit={editStep} scenarios={scenarios} title={caseTitle} metadata={protocol} checkedAt={checkedAt} done={done} setDone={setDone} onPrint={() => window.print()} onCopy={copyProtocol} copied={copied} /></>}
         {step === 3 && !result && (
           <div className="rounded-xl border border-destructive bg-danger-soft p-5 text-sm text-destructive">
             Bitte die Angaben vervollständigen: {errors.join(" ")}
@@ -756,7 +949,7 @@ export function ResultView({
   onCopy,
   copied,
   readOnly = false,
-  input, title, metadata, checkedAt,
+  input, title, metadata, checkedAt, onEdit, scenarios = [],
 }: {
   result: PresentedResult;
   done: Record<string, boolean>;
@@ -769,6 +962,8 @@ export function ResultView({
   title?: string;
   metadata?: ProtocolMetadata;
   checkedAt?: string;
+  onEdit?: (step: number) => void;
+  scenarios?: DurationScenario[];
 }) {
   const st = styleFor(result);
   const doneCount = result.tasks.filter((t) => done[t.id]).length;
@@ -796,6 +991,7 @@ export function ResultView({
           </div>
           <div className="grid gap-2 sm:flex sm:flex-wrap print:hidden">
             {input && <ProtocolExport input={input} result={result} done={done} title={title} metadata={metadata} checkedAt={checkedAt} />}
+            {input && !readOnly && result.status !== "frei" && <EmployeeExport input={input} result={result} title={title} />}
             <Button variant="ghost" onClick={onCopy} className="flex items-center gap-1.5 rounded-xl border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm hover:bg-muted">
               <ClipboardCopy className="h-4 w-4" /> {copied ? "Kopiert" : "Protokoll kopieren"}
             </Button>
@@ -835,6 +1031,25 @@ export function ResultView({
         </div>
       </div>
 
+      {scenarios.length > 0 && (
+        <Section icon={Sparkle} title="Was wäre wenn? Rechtsfolge je nach Dauer">
+          <p className="mb-3 text-sm text-muted-foreground">Gleiche Angaben, nur mit anderer Dauer der Anstellung. So sehen Sie, wo die gesetzlichen Schwellen liegen.</p>
+          <div className="grid gap-3 sm:grid-cols-3">
+            {scenarios.map((sc) => (
+              <div key={sc.key} className={`rounded-xl border p-4 ${sc.current ? "border-primary ring-2 ring-primary/20" : "border-border"}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{sc.label}</p>
+                  {sc.current && <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-primary-foreground">Ihre Angabe</span>}
+                </div>
+                <div className="mt-2"><StatusBadge result={sc.result} /></div>
+                <p className="mt-2 text-sm font-semibold text-foreground">{sc.result.headline}</p>
+                <p className="text-xs text-muted-foreground">{sc.result.permitLabel}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+      )}
+
       {result.ampel && (
         <Section icon={ShieldCheck} title="Voraussetzungs-Ampel">
           <ul className="space-y-3">
@@ -868,8 +1083,17 @@ export function ResultView({
             {result.path.map((p, k) => (
               <li key={k} className="relative">
                 <span className="absolute -left-[31px] top-0 grid h-6 w-6 place-items-center rounded-full border-2 border-background bg-primary text-[11px] font-bold text-primary-foreground shadow-sm">{k + 1}</span>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"><LegalText text={p.question} /></p>
-                <p className="text-sm font-medium text-foreground"><LegalText text={p.answer} /></p>
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"><LegalText text={p.question} /></p>
+                    <p className="text-sm font-medium text-foreground"><LegalText text={p.answer} /></p>
+                  </div>
+                  {onEdit && STEP_OF_QUESTION(p.question) !== null && (
+                    <button type="button" onClick={() => onEdit(STEP_OF_QUESTION(p.question)!)} className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border px-2 py-1 text-xs font-medium text-primary hover:border-primary/40 hover:bg-primary-soft print:hidden" aria-label={`Angabe «${p.question}» ändern`}>
+                      <Pencil className="h-3 w-3" /> Ändern
+                    </button>
+                  )}
+                </div>
                 <p className="mt-2 text-xs font-semibold text-foreground">Was heisst das?</p>
                 <p className="text-sm text-foreground"><LegalText text={p.laienText} /></p>
                 <div className="mt-1.5">
@@ -898,10 +1122,20 @@ export function ResultView({
                     <div className="shrink-0 text-right">
                       <p className={`text-sm font-semibold ${d.overdue ? "text-destructive" : "text-foreground"}`}>{d.date}</p>
                       {d.overdue && <p className="text-xs font-medium text-destructive">{d.indicative ? "knapp" : "verpasst"}</p>}
+                      {!d.overdue && (
+                        <button type="button" onClick={() => downloadIcs([d], title ?? "", "Frist.ics")} className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline print:hidden" aria-label={`${d.label} in den Kalender eintragen`}>
+                          <CalendarPlus className="h-3 w-3" /> In Kalender
+                        </button>
+                      )}
                     </div>
                   </li>
                 ))}
               </ul>
+            )}
+            {result.deadlines.filter((d) => !d.overdue).length > 1 && (
+              <Button type="button" variant="outline" size="sm" onClick={() => downloadIcs(result.deadlines.filter((d) => !d.overdue), title ?? "", "Fristen.ics")} className="mt-3 rounded-lg print:hidden">
+                <CalendarPlus className="h-4 w-4" /> Alle Fristen in Kalender
+              </Button>
             )}
           </Section>
 
