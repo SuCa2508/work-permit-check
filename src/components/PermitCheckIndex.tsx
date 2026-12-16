@@ -543,7 +543,7 @@ export default function Index() {
             </div>
             <div className="min-w-0">
               <h1 className="text-[15px] font-bold leading-tight sm:text-lg">Melde- und Bewilligungscheck</h1>
-              <p className="text-xs text-muted-foreground">Ausländerrecht für HR in der Schweiz</p>
+              <p className="text-xs text-muted-foreground">Migrationsrecht für HR in der Schweiz</p>
             </div>
           </Link>
           <nav className="hidden items-center gap-1 text-sm md:flex print:hidden">
