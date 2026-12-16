@@ -45,7 +45,7 @@ export function staffingForeignResult(): PresentedResult {
 // Presentation only: decisions, exceptions, deadlines and tasks remain the engine's output.
 export function presentResult(input: CheckInput, raw: CheckResult): PresentedResult {
   const result: PresentedResult = { ...raw, legalAsOf: LEGAL_AS_OF };
-  if (input.nationality === "CH") result.durationInfo = "Schweizer Staatsangehörigkeit – keine weiteren ausländerrechtlichen Angaben nötig";
+  if (input.nationality === "CH") result.durationInfo = "Schweizer Staatsangehörigkeit – keine weiteren migrationsrechtlichen Angaben nötig";
   // Declaratory EU/EFTA permits (B, L, G): the claim exists, only the registration is required.
   if (input.nationality === "EU" && /^Ausweis (B|L|G) EU\/EFTA/.test(raw.permitLabel)) { result.kurzGesagt = EU_PERMIT_KURZ_TEXT; result.declaratory = true; result.headline = raw.headline.replace(/^Bewilligungspflicht: /, "Anmeldung mit Anspruch auf "); }
   result.path = result.path.map(p => p.question === "Art der Tätigkeit" && p.laienText.startsWith("Wer nicht aus der EU/EFTA kommt") ? { ...p, laienText: DRITT_ANSTELLUNG_LAIEN_TEXT } : p);

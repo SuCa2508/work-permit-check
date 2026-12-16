@@ -48,7 +48,7 @@ export function buildProtocol(input: CheckInput, result: PresentedResult, done: 
       ...(result.ampelNotes ?? []).map(note => ["Zusätzlicher Hinweis", note]),
     ]);
   }
-  table("Fristen", result.deadlines.length ? result.deadlines.map(d => [d.label, `${d.date}${d.indicative ? " (Richtwert)" : ""}\n${d.basis}`]) : [["Fristen", "Keine ausländerrechtlichen Fristen."]]);
+  table("Fristen", result.deadlines.length ? result.deadlines.map(d => [d.label, `${d.date}${d.indicative ? " (Richtwert)" : ""}\n${d.basis}`]) : [["Fristen", "Keine migrationsrechtlichen Fristen."]]);
   for (const who of ["Arbeitgeber", "Arbeitnehmer:in", "Entsendebetrieb"] as const) {
     const tasks = result.tasks.filter(t => t.who === who);
     if (tasks.length) table(`Checkliste ${who}`, tasks.map(t => [done[t.id] ? "x" : "", t.text]), ["", "Aufgabe"], true);

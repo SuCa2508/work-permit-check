@@ -1107,7 +1107,7 @@ export function ResultView({
       <div className="grid gap-5 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
         <Section icon={CalendarClock} title="Fristen">
           {result.deadlines.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Keine ausländerrechtlichen Fristen.</p>
+            <p className="text-sm text-muted-foreground">Keine migrationsrechtlichen Fristen.</p>
           ) : (
             <ul className="space-y-2">
               {result.deadlines.map((d) => {

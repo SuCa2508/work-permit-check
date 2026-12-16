@@ -70,7 +70,7 @@ export function searchCountries(query: string, limit = 8): CountryOption[] {
 }
 
 export const NATIONALITY_INFO: Record<Nationality, { label: string; text: string }> = {
-  CH: { label: "Schweiz", text: "Keine ausländerrechtlichen Formalitäten." },
+  CH: { label: "Schweiz", text: "Keine migrationsrechtlichen Formalitäten." },
   EU: { label: "EU/EFTA", text: "Personenfreizügigkeit nach dem FZA bzw. EFTA-Übereinkommen: Anspruch auf Meldung oder Bewilligung." },
   UK: { label: "Vereinigtes Königreich", text: "Seit 2021 gelten grundsätzlich die Regeln für Drittstaaten, mit eigenen Höchstzahlen." },
   DRITT: { label: "Drittstaat", text: "Zulassung nur unter den Voraussetzungen des AIG (Art. 18 ff. AIG), ohne Anspruch." },

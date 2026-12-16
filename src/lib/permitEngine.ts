@@ -286,12 +286,12 @@ export function runCheck(i: CheckInput): CheckResult {
     path.push({
       question: "Staatsangehörigkeit",
       answer: "Schweiz",
-      consequence: "Das Ausländerrecht ist nicht anwendbar.",
+      consequence: "Das Migrationsrecht ist nicht anwendbar.",
       laienText: "Schweizerinnen und Schweizer dürfen ohne Formalitäten arbeiten.",
       refs: [ref("AIG", "2", "Abs. 1")],
     });
     status = "frei";
-    headline = "Keine ausländerrechtliche Formalität";
+    headline = "Keine migrationsrechtliche Formalität";
     permitLabel = "Keine Bewilligung nötig";
     summary = "Schweizer Staatsangehörige benötigen für eine Erwerbstätigkeit in der Schweiz weder eine Meldung noch eine Bewilligung.";
     refs = [ref("AIG", "2", "Abs. 1")];
