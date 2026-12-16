@@ -58,7 +58,7 @@ export function buildProtocol(input: CheckInput, result: PresentedResult, done: 
   if (result.hints.length) table("Weitere Hinweise", result.hints.map(h => [h.title, `${h.text}\n${h.refs?.map(r => r.label).join("; ") ?? ""}`]));
   const count = doc.getNumberOfPages();
   for (let page = 1; page <= count; page++) {
-    doc.setPage(page); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text("PermitCheck CH", 16, 15);
+    doc.setPage(page); doc.setFont("helvetica", "bold"); doc.setFontSize(12); doc.text("Melde- und Bewilligungscheck", 16, 15);
     doc.setFont("helvetica", "normal"); doc.setFontSize(8); doc.text(metadata.id, 194, 15, { align: "right" });
     doc.line(16, 20, 194, 20); doc.line(16, 265, 194, 265);
     doc.setFontSize(8); doc.text(doc.splitTextToSize(PROTOCOL_DISCLAIMER, 178), 16, 271);

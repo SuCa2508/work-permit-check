@@ -1,5 +1,5 @@
 /**
- * PermitCheck CH – Regel-Engine
+ * Melde- und Bewilligungscheck – Regel-Engine
  * Prüft, ob für die Erwerbstätigkeit einer Person in der Schweiz
  * keine Formalität, eine Meldung oder eine Bewilligung erforderlich ist.
  *

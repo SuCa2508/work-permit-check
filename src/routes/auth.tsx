@@ -7,7 +7,7 @@ import { useAccount } from "@/components/AuthProvider";
 import { AccountControls } from "@/components/AccountControls";
 
 export const Route = createFileRoute("/auth")({
-  head: () => ({ meta: [{ title: "Anmelden – PermitCheck CH" }, { name: "description", content: "Anmeldung und Registrierung für Ihre persönlichen PermitCheck-Prüfungen." }, { property: "og:title", content: "Anmelden – PermitCheck CH" }, { property: "og:description", content: "Sicherer Zugang zu Ihren Prüfungen." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Anmelden – Melde- und Bewilligungscheck" }, { name: "description", content: "Anmeldung und Registrierung für Ihre persönlichen PermitCheck-Prüfungen." }, { property: "og:title", content: "Anmelden – Melde- und Bewilligungscheck" }, { property: "og:description", content: "Sicherer Zugang zu Ihren Prüfungen." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: AuthPage,
 });
 function AuthPage() {
@@ -42,7 +42,7 @@ function AuthPage() {
   function changeMode(next: typeof mode) { setMode(next); setMessage(""); setPassword(""); }
   return <main className="min-h-screen bg-muted px-4 py-12 text-foreground">
     <div className="mx-auto max-w-md">
-      <Link to="/" className="mb-8 flex items-center gap-2 text-xl font-bold"><ShieldCheck className="text-destructive" /> PermitCheck CH</Link>
+      <Link to="/" className="mb-8 flex items-center gap-2 text-xl font-bold"><ShieldCheck className="text-destructive" /> Melde- und Bewilligungscheck</Link>
       <Button variant="outline" asChild className="mb-4"><Link to="/">Zurück · Neue Prüfung</Link></Button>
       {user ? <><h1 className="mb-5 text-2xl font-semibold">Angemeldet</h1><AccountControls /><Button asChild className="mt-6"><Link to="/checks">Zu den Einträgen</Link></Button></> : <>
         <h1 className="mb-6 text-2xl font-semibold">{mode === "signup" ? "Konto erstellen" : mode === "forgot" ? "Passwort vergessen" : "Anmelden"}</h1>

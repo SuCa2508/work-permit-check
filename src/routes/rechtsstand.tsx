@@ -4,12 +4,12 @@ import { Button } from "@/components/ui/button";
 import { LEGAL_AS_OF, LEGAL_SOURCES, CHANGELOG } from "@/lib/legalSources";
 
 export const Route = createFileRoute("/rechtsstand")({
-  head: () => ({ meta: [{ title: "Rechtsstand und Quellen – PermitCheck CH" }, { name: "description", content: "Rechtsstand, Fedlex-Quellen und Änderungsprotokoll der Bewilligungs- und Meldepflicht-Ersteinschätzung." }, { property: "og:title", content: "Rechtsstand und Quellen – PermitCheck CH" }, { property: "og:description", content: "Verwendete Erlasse, SR-Nummern und dokumentierte Änderungen." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Rechtsstand und Quellen – Melde- und Bewilligungscheck" }, { name: "description", content: "Rechtsstand, Fedlex-Quellen und Änderungsprotokoll der Bewilligungs- und Meldepflicht-Ersteinschätzung." }, { property: "og:title", content: "Rechtsstand und Quellen – Melde- und Bewilligungscheck" }, { property: "og:description", content: "Verwendete Erlasse, SR-Nummern und dokumentierte Änderungen." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: LegalPage,
 });
 function LegalPage() {
   return <main className="mx-auto max-w-5xl px-4 py-6 text-foreground">
-    <header className="mb-8 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-4 sm:flex sm:justify-between"><Link to="/" className="flex min-w-0 items-center gap-2 font-bold"><ShieldCheck className="size-5 shrink-0 text-destructive" /><span className="truncate">PermitCheck CH</span></Link><Button variant="outline" asChild><Link to="/"><Plus /> Neue Prüfung</Link></Button></header>
+    <header className="mb-8 grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-3 border-b border-border pb-4 sm:flex sm:justify-between"><Link to="/" className="flex min-w-0 items-center gap-2 font-bold"><ShieldCheck className="size-5 shrink-0 text-destructive" /><span className="truncate">Melde- und Bewilligungscheck</span></Link><Button variant="outline" asChild><Link to="/"><Plus /> Neue Prüfung</Link></Button></header>
     <Button variant="link" asChild className="mb-4 px-0"><Link to="/"><ArrowLeft /> Zurück</Link></Button>
     <h1 className="text-2xl font-bold">Rechtsstand und Quellen</h1>
     <p className="mt-3 font-semibold">Rechtsstand: {LEGAL_AS_OF}</p>

@@ -278,7 +278,7 @@ export default function Index() {
   const copyProtocol = async () => {
     if (!result) return;
     const lines = [
-      "PermitCheck CH – Prüfprotokoll",
+      "Melde- und Bewilligungscheck – Prüfprotokoll",
       `Erstellt: ${checkedAt ? new Date(checkedAt).toLocaleString("de-CH") : ""}`,
       `Rechtsstand: ${LEGAL_AS_OF}`,
       "",
@@ -331,8 +331,8 @@ export default function Index() {
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div className="min-w-0">
-              <h1 className="truncate text-lg font-bold leading-tight">PermitCheck CH</h1>
-              <p className="text-xs text-muted-foreground">Bewilligungs- und Meldepflicht-Check für HR</p>
+              <h1 className="text-[15px] font-bold leading-tight sm:text-lg">Melde- und Bewilligungscheck</h1>
+              <p className="text-xs text-muted-foreground">Ausländerrecht für HR in der Schweiz</p>
             </div>
           </Link>
           <nav className="hidden items-center gap-1 text-sm md:flex print:hidden">

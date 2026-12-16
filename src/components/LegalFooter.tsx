@@ -7,7 +7,7 @@ export function LegalFooter() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-2">
         <span className="grid h-7 w-7 place-items-center rounded-lg bg-primary text-primary-foreground"><ShieldCheck className="h-4 w-4" /></span>
-        <span className="text-sm font-semibold text-foreground">PermitCheck CH</span>
+        <span className="text-sm font-semibold text-foreground">Melde- und Bewilligungscheck</span>
       </div>
       <nav className="flex flex-wrap gap-4">
         <span>Rechtsstand: {LEGAL_AS_OF}</span>

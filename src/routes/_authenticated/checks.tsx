@@ -8,7 +8,7 @@ import { AccountControls } from "@/components/AccountControls";
 import { listEntries } from "@/lib/entries.functions";
 
 export const Route = createFileRoute("/_authenticated/checks")({
-  head: () => ({ meta: [{ title: "Gespeicherte Einträge – PermitCheck CH" }, { name: "description", content: "Ihre gespeicherten Bewilligungs- und Meldepflicht-Prüfungen." }, { property: "og:title", content: "Einträge – PermitCheck CH" }, { property: "og:description", content: "Persönliche Prüfungen und Prüfprotokolle." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
+  head: () => ({ meta: [{ title: "Gespeicherte Einträge – Melde- und Bewilligungscheck" }, { name: "description", content: "Ihre gespeicherten Bewilligungs- und Meldepflicht-Prüfungen." }, { property: "og:title", content: "Einträge – Melde- und Bewilligungscheck" }, { property: "og:description", content: "Persönliche Prüfungen und Prüfprotokolle." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary" }] }),
   component: EntriesPage,
 });
 function EntriesPage() {
@@ -16,7 +16,7 @@ function EntriesPage() {
   const fetchEntries = useServerFn(listEntries);
   const entries = useQuery({ queryKey: ["entries", page], queryFn: () => fetchEntries({ data: { page } }) });
   return <main className="mx-auto max-w-5xl px-4 py-6 text-foreground">
-    <header className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between border-b border-border pb-4"><Link to="/" className="min-w-0 truncate text-lg font-bold">PermitCheck CH</Link><AccountControls /></header>
+    <header className="mb-8 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between border-b border-border pb-4"><Link to="/" className="min-w-0 truncate text-lg font-bold">Melde- und Bewilligungscheck</Link><AccountControls /></header>
     <Button asChild variant="link" className="mb-4 px-0"><Link to="/"><ArrowLeft /> Zurück</Link></Button>
     <div className="mb-6 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 sm:flex sm:justify-between"><h1 className="min-w-0 break-words text-2xl font-semibold">{entries.data?.admin ? "Alle Einträge · Admin" : "Meine Einträge"}</h1><Button asChild><Link to="/"><Plus /> Neue Prüfung</Link></Button></div>
     {entries.isPending ? <p role="status">Einträge werden geladen …</p> : entries.isError ? <div role="alert"><p>Einträge konnten nicht geladen werden.</p><Button variant="outline" onClick={() => entries.refetch()}>Erneut versuchen</Button></div> : <>
